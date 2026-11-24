@@ -422,6 +422,8 @@ says what is built, how to run it, and what was learned along the way.
 
 ### 11.2 Local development
 
+Step-by-step guide for starting, filling and testing the local site: `docs/local-testing.md`.
+
 - **LocalWP** site `maschaspielt` in `~/Code/Local Sites/maschaspielt` (WP root `app/public`). Created with Apache (the live site is Apache) and MySQL 8.0 (Local offered no MariaDB; the live DB is MariaDB 10.11, so use only portable SQL through `$wpdb`/`dbDelta`) and PHP 8.3. Single site, not multisite.
 - The plugin folder is **symlinked** into `app/public/wp-content/plugins/mascha-ausleihe`, so edits apply immediately.
 - Admin pages: `http://maschaspielt.local/wp-admin/admin.php?page=maus` (overview), `maus-catalog`, `maus-import`, `maus-members`. Member pages: `http://maschaspielt.local/ausleihe` and `http://maschaspielt.local/c/<code>`. There is no separate subdomain.
