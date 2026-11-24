@@ -11,7 +11,7 @@ final class MAUS_Issues {
     public static function open(?int $copy_id = null): array {
         global $wpdb;
         return $wpdb->get_results(
-            'SELECT i.*, c.qr_code, c.label, g.name, m.name AS reporter
+            'SELECT i.*, c.qr_code, c.label, ' . MAUS_Copies::NAME_SQL . ' AS name, m.name AS reporter
              FROM ' . MAUS_DB::table('issues') . ' i
              JOIN ' . MAUS_DB::table('copies') . ' c ON c.id = i.copy_id
              JOIN ' . MAUS_DB::table('games') . ' g ON g.id = c.game_id

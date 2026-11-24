@@ -201,7 +201,7 @@ final class MAUS_Front {
         $err = (string) ($_GET['err'] ?? '');
         if (in_array($err, self::ERRORS, true)) {
             $notice = '<p class="warn">' . esc_html(MAUS_I18n::t('err_' . $err, $l, MAUS_Settings::get('max_concurrent_loans'))) . '</p>';
-        } elseif (in_array($done, ['borrowed', 'renewed', 'returned', 'thanks', 'reported', 'corrected', 'cancelled', 'resolved', 'reserved', 'reservation_cancelled'], true)) {
+        } elseif (in_array($done, ['borrowed', 'renewed', 'returned', 'thanks', 'reported', 'corrected', 'cancelled', 'resolved', 'reserved', 'reservation_cancelled', 'title_saved'], true)) {
             $notice = '<p class="ok">' . esc_html(MAUS_I18n::t('done_' . $done, $l)) . '</p>';
         }
 
@@ -279,8 +279,10 @@ final class MAUS_Front {
         $body = $notice
             . ($copy->image_url ? '<img src="' . esc_url($copy->image_url) . '" alt="">' : '')
             . ($facts ? '<p class="muted">' . esc_html(implode(' · ', $facts)) . '</p>' : '')
+            . ($copy->title !== '' ? '<p class="muted">' . esc_html(MAUS_I18n::t('bgg_name', $l, $copy->bgg_name)) . '</p>' : '')
             . '<p class="muted">' . esc_html(MAUS_I18n::t('copy_code', $l, $code)) . '</p>'
             . $status . $actions . $reservations . $issues
+            . ($is_admin ? self::title_form($copy, $code, $l) : '')
             . ($copy->retired ? '' : '<p><a href="' . esc_url(home_url('/c/' . $code . '?report=1')) . '">' . esc_html(MAUS_I18n::t('report_link', $l)) . '</a></p>');
         self::page($l, $title, $body);
     }
@@ -315,6 +317,11 @@ final class MAUS_Front {
             case 'cancel':
                 $result = $loan ? MAUS_Loans::cancel($loan, $m) : 'already_returned';
                 $query = 'done=cancelled';
+                break;
+            case 'title':
+                $result = $m->role !== 'admin' ? 'not_allowed'
+                    : (MAUS_Copies::set_title((int) $copy->id, (string) wp_unslash($_POST['title'] ?? '')) ? true : 'failed');
+                $query = 'done=title_saved';
                 break;
             case 'resolve':
                 $result = MAUS_Issues::resolve((int) ($_POST['issue'] ?? 0), $m, (string) wp_unslash($_POST['note'] ?? ''));
@@ -391,6 +398,18 @@ final class MAUS_Front {
             $html .= '</ul>';
         }
         return $html;
+    }
+
+    /** Admins give a copy its own title, e.g. the German one on the box; empty means the BGG name. */
+    private static function title_form(object $copy, string $code, string $l): string {
+        return '<h2>' . esc_html(MAUS_I18n::t('title_heading', $l)) . '</h2>'
+            . '<form method="post" action="' . esc_url(home_url('/c/' . $code)) . '">'
+            . '<input type="hidden" name="csrf" value="' . esc_attr(MAUS_Auth::csrf_token()) . '">'
+            . '<input type="hidden" name="do" value="title">'
+            . '<label for="title">' . esc_html(MAUS_I18n::t('title_label', $l)) . '</label>'
+            . '<input id="title" name="title" maxlength="255" value="' . esc_attr($copy->title) . '" placeholder="' . esc_attr($copy->bgg_name) . '">'
+            . '<p class="muted">' . esc_html(MAUS_I18n::t('title_hint', $l)) . '</p>'
+            . '<button class="secondary">' . esc_html(MAUS_I18n::t('title_save', $l)) . '</button></form>';
     }
 
     /** Active members with their open loan count, for the desk flow. */

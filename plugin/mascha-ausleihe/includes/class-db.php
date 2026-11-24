@@ -6,7 +6,7 @@ if (!defined('ABSPATH')) {
 
 final class MAUS_DB {
 
-    private const VERSION = '7';
+    private const VERSION = '8';
     private const OPTION  = 'maus_db_version';
 
     public static function table(string $name): string {
@@ -100,6 +100,7 @@ final class MAUS_DB {
   bgg_collid bigint(20) unsigned DEFAULT NULL,
   qr_code varchar(8) NOT NULL,
   label varchar(20) NOT NULL DEFAULT '',
+  title varchar(255) NOT NULL DEFAULT '',
   lendable tinyint(1) NOT NULL DEFAULT 1,
   location varchar(100) NOT NULL DEFAULT '',
   condition_notes text,

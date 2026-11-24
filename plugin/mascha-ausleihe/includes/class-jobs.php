@@ -116,7 +116,7 @@ final class MAUS_Jobs {
         }
         update_option('maus_digest_week', $week, false);
         $loans = $wpdb->get_results($wpdb->prepare(
-            'SELECT l.*, m.name AS member_name, c.qr_code, c.label, g.name
+            'SELECT l.*, m.name AS member_name, c.qr_code, c.label, ' . MAUS_Copies::NAME_SQL . ' AS name
              FROM ' . MAUS_DB::table('loans') . ' l
              JOIN ' . MAUS_DB::table('members') . ' m ON m.id = l.member_id
              JOIN ' . MAUS_DB::table('copies') . ' c ON c.id = l.copy_id

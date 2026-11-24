@@ -93,17 +93,17 @@ final class MAUS_Admin {
             $where[] = 'c.retired = 1';
         }
         if ($search !== '') {
-            $where[] = '(g.name LIKE %s OR c.qr_code LIKE %s)';
+            $where[] = '(g.name LIKE %s OR c.title LIKE %s OR c.qr_code LIKE %s)';
             $like = '%' . $wpdb->esc_like($search) . '%';
-            array_push($args, $like, $like);
+            array_push($args, $like, $like, $like);
         }
         $where_sql = implode(' AND ', $where);
         $from = "FROM $c c JOIN $g g ON g.id = c.game_id WHERE $where_sql";
 
         $total_sql = "SELECT COUNT(*) $from";
         $total = (int) $wpdb->get_var($args ? $wpdb->prepare($total_sql, $args) : $total_sql);
-        $rows_sql = "SELECT c.id, c.qr_code, c.label, c.retired, c.lendable, g.name, g.type, g.year, g.min_players, g.max_players, g.playtime, g.bgg_id
-            $from ORDER BY g.name, c.id LIMIT %d OFFSET %d";
+        $rows_sql = "SELECT c.id, c.qr_code, c.label, c.retired, c.lendable, " . MAUS_Copies::NAME_SQL . " AS name, g.name AS bgg_name, g.type, g.year, g.min_players, g.max_players, g.playtime, g.bgg_id
+            $from ORDER BY name, c.id LIMIT %d OFFSET %d";
         $rows = $wpdb->get_results($wpdb->prepare($rows_sql, array_merge($args, [$per_page, ($paged - 1) * $per_page])));
 
         $base = admin_url('admin.php?page=maus-catalog');
@@ -130,7 +130,7 @@ final class MAUS_Admin {
             $players = $r->min_players ? $r->min_players . ($r->max_players && $r->max_players !== $r->min_players ? '–' . $r->max_players : '') : '';
             printf(
                 '<tr><th class="check-column"><input type="checkbox" class="maus-pick" name="ids[]" value="%d"></th><td><code>%s</code></td><td><a href="https://boardgamegeek.com/boardgame/%d" target="_blank" rel="noopener">%s</a></td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>',
-                (int) $r->id, esc_html($r->qr_code), (int) $r->bgg_id, esc_html($r->name), esc_html($r->label), esc_html($r->type),
+                (int) $r->id, esc_html($r->qr_code), (int) $r->bgg_id, esc_html($r->name) . ($r->name !== $r->bgg_name ? '<br><small>BGG: ' . esc_html($r->bgg_name) . '</small>' : ''), esc_html($r->label), esc_html($r->type),
                 esc_html($r->year), esc_html($players), esc_html($r->playtime), $r->lendable ? 'yes' : 'no', $r->retired ? 'retired' : 'active'
             );
         }
@@ -163,7 +163,7 @@ final class MAUS_Admin {
         ][$filter] ?? 'l.returned_at IS NULL';
         $order = $filter === 'returned' ? 'l.returned_at DESC' : 'l.due_at';
         $rows = $wpdb->get_results(
-            'SELECT l.*, c.qr_code, c.label, g.name, m.name AS member_name, r.name AS returned_by_name
+            'SELECT l.*, c.qr_code, c.label, ' . MAUS_Copies::NAME_SQL . ' AS name, m.name AS member_name, r.name AS returned_by_name
              FROM ' . MAUS_DB::table('loans') . ' l
              JOIN ' . MAUS_DB::table('copies') . ' c ON c.id = l.copy_id
              JOIN ' . MAUS_DB::table('games') . ' g ON g.id = c.game_id
@@ -288,13 +288,13 @@ final class MAUS_Admin {
             wp_die('Not allowed.');
         }
         $rows = $wpdb->get_results(
-            'SELECT r.*, g.name, m.name AS member_name, c.qr_code AS held_code,
+            'SELECT r.*, ' . MAUS_Copies::NAME_SQL . ' AS name, m.name AS member_name, c.qr_code AS held_code,
                     (SELECT c2.qr_code FROM ' . MAUS_DB::table('copies') . ' c2 WHERE c2.game_id = r.game_id AND c2.retired = 0 ORDER BY c2.id LIMIT 1) AS any_code
              FROM ' . MAUS_DB::table('reservations') . ' r
              JOIN ' . MAUS_DB::table('games') . ' g ON g.id = r.game_id
              JOIN ' . MAUS_DB::table('members') . ' m ON m.id = r.member_id
              LEFT JOIN ' . MAUS_DB::table('copies') . " c ON c.id = r.held_copy_id
-             WHERE r.status IN ('waiting','held') ORDER BY g.name, r.status = 'held' DESC, r.created_at, r.id"
+             WHERE r.status IN ('waiting','held') ORDER BY name, r.status = 'held' DESC, r.created_at, r.id"
         );
         echo '<div class="wrap"><h1>Reservations</h1>';
         echo '<p>Open the game (code link) as an admin member to remove a reservation or borrow a held copy for the member.</p>';
@@ -328,7 +328,7 @@ final class MAUS_Admin {
         $filter = sanitize_key($_GET['filter'] ?? 'open');
         $resolved = $filter === 'resolved';
         $rows = $wpdb->get_results(
-            'SELECT i.*, c.qr_code, c.label, g.name, m.name AS reporter, r.name AS resolver
+            'SELECT i.*, c.qr_code, c.label, ' . MAUS_Copies::NAME_SQL . ' AS name, m.name AS reporter, r.name AS resolver
              FROM ' . MAUS_DB::table('issues') . ' i
              JOIN ' . MAUS_DB::table('copies') . ' c ON c.id = i.copy_id
              JOIN ' . MAUS_DB::table('games') . ' g ON g.id = c.game_id

@@ -198,9 +198,9 @@ document.querySelectorAll('.qr').forEach(function (el) {
             $active = 'c.retired = 0';
         }
         return $wpdb->get_results(
-            'SELECT c.id, c.qr_code, c.label, g.name FROM ' . MAUS_DB::table('copies') . ' c
+            'SELECT c.id, c.qr_code, c.label, ' . MAUS_Copies::NAME_SQL . ' AS name FROM ' . MAUS_DB::table('copies') . ' c
              JOIN ' . MAUS_DB::table('games') . " g ON g.id = c.game_id
-             WHERE $active $where ORDER BY g.name, c.id"
+             WHERE $active $where ORDER BY name, c.id"
         );
     }
 }

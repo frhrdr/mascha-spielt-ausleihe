@@ -36,7 +36,12 @@ final class MAUS_Front_Games {
             $reservations[(int) $r->game_id] = $r;
         }
 
+        // A game shows its copies' own titles (e.g. German) when they have any, else the BGG name.
         $games = MAUS_Copies::games_overview();
+        foreach ($games as $g) {
+            $g->display = $g->titles ? implode(' / ', explode('|', $g->titles)) : $g->name;
+        }
+        usort($games, fn($a, $b) => strnatcasecmp($a->display, $b->display));
         $counts = ['all' => count($games), 'available' => 0, 'mine' => 0, 'expansion' => 0];
         $rows = '';
         foreach ($games as $g) {
@@ -67,8 +72,9 @@ final class MAUS_Front_Games {
             }
 
             [$status, $class, $button] = self::status($g, $loans[$id] ?? null, $reservations[$id] ?? null, $m);
-            $rows .= '<tr id="g-' . $id . '" data-search="' . esc_attr(mb_strtolower($g->name)) . '" data-tags="' . esc_attr(implode(' ', $tags)) . '">'
-                . '<td><strong>' . esc_html($g->name) . '</strong>'
+            $rows .= '<tr id="g-' . $id . '" data-search="' . esc_attr(mb_strtolower($g->display . ' ' . $g->name)) . '" data-tags="' . esc_attr(implode(' ', $tags)) . '">'
+                . '<td><strong>' . esc_html($g->display) . '</strong>'
+                . ($g->display !== $g->name ? '<br><span class="muted">' . esc_html(MAUS_I18n::t('bgg_name', $l, $g->name)) . '</span>' : '')
                 . ($facts ? '<br><span class="muted">' . esc_html(implode(' · ', $facts)) . '</span>' : '')
                 . '<br><span class="' . $class . '">' . $status . '</span></td>'
                 . '<td class="act">' . $button . '</td></tr>';

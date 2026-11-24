@@ -283,7 +283,7 @@ final class MAUS_Reservations {
     public static function for_member(int $member_id): array {
         global $wpdb;
         return $wpdb->get_results($wpdb->prepare(
-            'SELECT r.*, g.name, c.qr_code AS held_code, c.label AS held_label FROM ' . MAUS_DB::table('reservations') . ' r
+            'SELECT r.*, ' . MAUS_Copies::NAME_SQL . ' AS name, c.qr_code AS held_code, c.label AS held_label FROM ' . MAUS_DB::table('reservations') . ' r
              JOIN ' . MAUS_DB::table('games') . ' g ON g.id = r.game_id
              LEFT JOIN ' . MAUS_DB::table('copies') . ' c ON c.id = r.held_copy_id
              WHERE r.member_id = %d AND r.status IN ' . self::ACTIVE . ' ORDER BY r.status = \'held\' DESC, r.created_at',
