@@ -78,6 +78,7 @@ final class MAUS_Stickers {
         $left = (210 - self::COLS * self::LABEL_W) / 2;
         $top  = (297 - self::ROWS * self::LABEL_H) / 2;
         $text_w = self::LABEL_W - self::QR_SIZE - 2;
+        $owner  = implode('<br>', array_map('esc_html', (array) MAUS_Settings::get('sticker_owner_lines')));
 
         header('Content-Type: text/html; charset=utf-8');
         ?><!doctype html>
@@ -89,14 +90,20 @@ body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #000; backgr
 .bar { position: sticky; top: 0; z-index: 2; background: #fff; padding: 10px 16px; border-bottom: 1px solid #aaa; display: flex; gap: 16px; align-items: center; }
 .bar form { margin: 0; }
 .sheet { position: relative; width: 210mm; height: 297mm; margin: 10px auto; background: #fff; page-break-after: always; break-after: page; overflow: hidden; }
-.label { position: absolute; width: <?php echo self::LABEL_W; ?>mm; height: <?php echo self::LABEL_H; ?>mm; display: flex; align-items: center; }
+.label { position: absolute; width: <?php echo self::LABEL_W; ?>mm; height: <?php echo self::LABEL_H; ?>mm; display: flex; }
 .guides .label { outline: 0.15mm solid #bbb; outline-offset: -0.075mm; }
-.qr { width: <?php echo self::QR_SIZE; ?>mm; height: <?php echo self::QR_SIZE; ?>mm; margin-left: 1mm; flex: none; }
+/* Left: the QR block near the top edge, the code below it. The block includes the QR's own blank
+   border, so the code never touches the quiet zone a scanner needs. */
+.left { width: <?php echo self::QR_SIZE; ?>mm; margin: 1mm 0 0 1mm; flex: none; display: flex; flex-direction: column; align-items: center; }
+.qr { width: <?php echo self::QR_SIZE; ?>mm; height: <?php echo self::QR_SIZE; ?>mm; flex: none; }
 .qr svg { width: 100%; height: 100%; display: block; shape-rendering: crispEdges; }
-.txt { width: <?php echo $text_w; ?>mm; padding-left: 1.5mm; padding-right: 1mm; overflow: hidden; }
-.id { font: bold 13pt "Courier New", monospace; letter-spacing: 0.5pt; line-height: 1.1; }
-.copy { font-size: 9pt; font-weight: bold; line-height: 1.1; min-height: 1.1em; }
-.name { font-size: 7.5pt; line-height: 1.15; margin-top: 0.8mm; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.id { font: bold 14pt "Courier New", monospace; letter-spacing: 0.5pt; line-height: 1; margin-top: 0.6mm; }
+/* Right: the name (and which copy) at the top, the owner lines at the bottom. */
+.txt { width: <?php echo $text_w; ?>mm; height: <?php echo self::LABEL_H - 2; ?>mm; margin-top: 1mm; padding-left: 1.5mm; padding-right: 0.6mm; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; }
+/* At most 3 lines; a longer name is cut off with "…". */
+.name { font-size: 12pt; line-height: 1.12; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.copy { font: bold 8pt Arial, Helvetica, sans-serif; margin-top: 0.5mm; }
+.owner { font-size: 5.8pt; line-height: 1.15; border-top: 0.2mm solid #000; padding-top: 0.6mm; white-space: nowrap; overflow: hidden; }
 @media print { body { background: none; } .bar { display: none; } .sheet { margin: 0; } }
 </style></head>
 <body class="<?php echo $guides ? 'guides' : ''; ?>">
@@ -120,11 +127,16 @@ body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #000; backgr
     $y = $top + intdiv($i, self::COLS) * self::LABEL_H;
 ?>
   <div class="label" style="left:<?php echo $x; ?>mm; top:<?php echo $y; ?>mm">
-    <div class="qr" data-url="<?php echo esc_attr($base . '/c/' . $c->qr_code); ?>"></div>
-    <div class="txt">
+    <div class="left">
+      <div class="qr" data-url="<?php echo esc_attr($base . '/c/' . $c->qr_code); ?>"></div>
       <div class="id"><?php echo esc_html($c->qr_code); ?></div>
-      <div class="copy"><?php echo esc_html($c->label); ?></div>
-      <div class="name"><?php echo esc_html($c->name); ?></div>
+    </div>
+    <div class="txt">
+      <div>
+        <div class="name"><?php echo esc_html($c->name); ?></div>
+        <?php if ($c->label !== '') : ?><div class="copy"><?php echo esc_html(self::copy_text($c->label)); ?></div><?php endif; ?>
+      </div>
+      <div class="owner"><?php echo $owner; ?></div>
     </div>
   </div>
 <?php endforeach; ?>
@@ -142,6 +154,11 @@ document.querySelectorAll('.qr').forEach(function (el) {
 </script>
 </body></html><?php
         exit;
+    }
+
+    /** The import labels duplicates "#1", "#2"; the sticker spells that out as "2. Exemplar". */
+    private static function copy_text(string $label): string {
+        return preg_match('/^#(\d+)$/', $label, $m) ? $m[1] . '. Exemplar' : $label;
     }
 
     public static function mark_printed(): void {

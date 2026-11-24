@@ -32,9 +32,11 @@ final class MAUS_Settings {
         'welcome_link_days'         => 7,
         // Printed into the QR codes. Always the live site, never the local dev URL.
         'qr_base_url'               => 'https://machbarschaft-suedstadt.de',
+        // Owner lines at the bottom of every QR sticker, so a found box can be returned.
+        'sticker_owner_lines'       => ['Machbarschaftsverein Südstadt e.V.', 'Adelheid-Steinmann-Str. 2/4', '69126 Heidelberg'],
     ];
 
-    /** @return int|string|bool */
+    /** @return int|string|bool|array */
     public static function get(string $key) {
         if (!array_key_exists($key, self::DEFAULTS)) {
             throw new InvalidArgumentException("Unknown setting: $key");
