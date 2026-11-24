@@ -202,6 +202,7 @@ final class MAUS_I18n {
             'de' => "Hallo %1\$s,\n\ndiese Ausleihen sind überfällig:\n\n%2\$s\n\nAlle Ausleihen: %3\$s\n\nMascha spielt",
             'en' => "Hello %1\$s,\n\nthese loans are overdue:\n\n%2\$s\n\nAll loans: %3\$s\n\nMascha spielt",
         ],
+        'logo_alt'             => ['de' => 'Mascha spielt – zur Übersicht', 'en' => 'Mascha spielt – to the overview'],
         'beta_banner'          => ['de' => 'Beta-Version: Klappt etwas nicht wie erwartet, sag es uns bitte über „Feedback geben“ unten auf der Seite.', 'en' => 'Beta version: if something does not work as expected, please tell us via "Give feedback" at the bottom of the page.'],
         'feedback_link'        => ['de' => 'Feedback geben', 'en' => 'Give feedback'],
         'feedback_title'       => ['de' => 'Feedback', 'en' => 'Feedback'],

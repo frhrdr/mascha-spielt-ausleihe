@@ -681,13 +681,17 @@ final class MAUS_Front {
         echo '<!doctype html><html lang="' . esc_attr($lang) . '"><head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
             . '<meta name="robots" content="noindex"><title>' . esc_html($title) . ' – Mascha spielt</title>'
+            . '<link rel="icon" type="image/png" href="' . esc_url(plugins_url('assets/favicon.png', MAUS_FILE)) . '">'
+            . '<link rel="apple-touch-icon" href="' . esc_url(plugins_url('assets/apple-touch-icon.png', MAUS_FILE)) . '">'
             . '<style>'
             . 'body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#f6f4ef;color:#222}'
             . 'body.has-footer main{padding-bottom:5rem}'
             . '.ok-text{color:#2c5d4a}td.act{text-align:right;width:1%;white-space:nowrap}td.act .chip{margin:0}'
             . 'a.bigbtn{display:block;text-align:center;padding:.7rem;border-radius:6px;background:#2c5d4a;color:#fff;text-decoration:none;font-weight:600}'
             . '.stick p.ok,.stick p.warn{margin:0 0 .5rem}'
-            . '.beta{background:#dbe8f5;color:#173a5e;padding:.6rem;border-radius:6px;font-size:.9em;margin:0 0 .5rem}'
+            . 'header.top{display:flex;align-items:center;gap:.75rem;margin-bottom:.5rem}'
+            . 'a.logo{flex:none;display:block}a.logo img{display:block;width:80px;height:auto;max-height:none;margin:0;border-radius:0}'
+            . '.beta{flex:1;background:#dbe8f5;color:#173a5e;padding:.6rem;border-radius:6px;font-size:.9em;margin:0}'
             . 'footer{position:fixed;left:0;right:0;bottom:0;z-index:2;background:#fff;border-top:1px solid #ddd;padding:.75rem 1rem calc(.75rem + env(safe-area-inset-bottom))}'
             . 'footer nav{max-width:26rem;margin:0 auto;display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem 1rem}footer a{font-weight:600;text-decoration:none}'
             . 'main{max-width:26rem;margin:0 auto;padding:1.5rem 1rem}'
@@ -709,7 +713,11 @@ final class MAUS_Front {
             . 'h2{font-size:1.1rem;margin-top:1.5rem}.loans{padding:0;list-style:none}.loans li{margin:.6rem 0}.late{color:#a33}'
             . 'img{display:block;max-width:100%;max-height:14rem;margin:0 auto 1rem;border-radius:6px}'
             . '</style></head><body' . ($footer_html !== '' ? ' class="has-footer"' : '') . '><main>'
+            // Logo top left on every page, linking to the overview; the beta notice beside it.
+            . '<header class="top"><a class="logo" href="' . esc_url(home_url('/ausleihe')) . '">'
+            . '<img src="' . esc_url(plugins_url('assets/logo.png', MAUS_FILE)) . '" width="240" height="153" alt="' . esc_attr(MAUS_I18n::t('logo_alt', $lang)) . '"></a>'
             . (MAUS_Settings::get('beta_mode') ? '<p class="beta">' . esc_html(MAUS_I18n::t('beta_banner', $lang)) . '</p>' : '')
+            . '</header>'
             . '<h1>' . esc_html($title) . '</h1>' . $body . '</main>' . $footer_html . '</body></html>';
     }
 }
