@@ -13,8 +13,33 @@ if (!defined('ABSPATH')) {
  */
 final class MAUS_CSV_Import {
 
+    /**
+     * Why an uploaded file is not a plain UTF-8 CSV, or null if it is. Catches
+     * the usual mistakes on a Mac: a Numbers or Excel file renamed to .csv,
+     * "UTF-16" exports, TextEdit rich text, and legacy encodings.
+     */
+    public static function not_csv(string $data): ?string {
+        $export = 'In Numbers use File → Export To → CSV… (text encoding Unicode UTF-8); in Excel use File → Save As → "CSV UTF-8".';
+        if (str_starts_with($data, "PK\x03\x04")) {
+            return 'This is a Numbers or Excel file, not a CSV file (renaming it to .csv does not convert it). ' . $export;
+        }
+        if (str_starts_with($data, "\xFF\xFE") || str_starts_with($data, "\xFE\xFF")) {
+            return 'This file is UTF-16 text. ' . $export;
+        }
+        if (str_starts_with($data, '{\\rtf')) {
+            return 'This is a TextEdit rich-text file. Use Format → Make Plain Text in TextEdit, or export from Numbers. ' . $export;
+        }
+        if (!mb_check_encoding($data, 'UTF-8')) {
+            return 'This file is not UTF-8, so umlauts would break. ' . $export;
+        }
+        return null;
+    }
+
     /** @return array{rows: array[], errors: string[]} */
     public static function parse(string $csv): array {
+        if ($why = self::not_csv($csv)) {
+            return ['rows' => [], 'errors' => [$why]];
+        }
         $csv = preg_replace('/^\xEF\xBB\xBF/', '', $csv);
         $h = fopen('php://temp', 'r+');
         fwrite($h, $csv);

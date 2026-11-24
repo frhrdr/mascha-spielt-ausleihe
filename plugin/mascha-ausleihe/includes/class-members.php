@@ -113,6 +113,9 @@ final class MAUS_Members {
      * @return array{rows: array[], errors: string[]}
      */
     public static function parse_csv(string $csv): array {
+        if ($why = MAUS_CSV_Import::not_csv($csv)) {
+            return ['rows' => [], 'errors' => [$why]];
+        }
         $csv = preg_replace('/^\xEF\xBB\xBF/', '', $csv);
         $first = strtok($csv, "\r\n") ?: '';
         $sep = substr_count($first, ';') > substr_count($first, ',') ? ';' : ',';
