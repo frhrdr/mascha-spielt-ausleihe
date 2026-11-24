@@ -410,6 +410,7 @@ Measured on the club site with the `tools/ms-hosting-check` plugin and over SSH.
 
 **Read this first in a new session.** Sections 1–10 are the design. This section
 says what is built, how to run it, and what was learned along the way.
+What every feature does, page by page: `docs/features/README.md`.
 
 ### 11.1 Repo layout
 
@@ -417,6 +418,7 @@ says what is built, how to run it, and what was learned along the way.
 |---|---|
 | `docs/design.md` | This document |
 | `plugin/mascha-ausleihe/` | The WordPress plugin (Option A). Main file `mascha-ausleihe.php`, classes in `includes/class-*.php`, prefix `MAUS_` |
+| `docs/assets/` | Source files, e.g. the original logo (the app uses a cropped copy in `plugin/mascha-ausleihe/assets/logo.png`) |
 | `tools/deploy.sh` | Deploys the plugin to the live site over SSH (§11.2) |
 | `tools/ms-hosting-check/` | Throwaway diagnostics plugin. **Already used, deactivated and removed from the live site.** Keep only as a record |
 
