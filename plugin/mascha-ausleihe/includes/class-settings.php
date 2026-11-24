@@ -11,13 +11,15 @@ if (!defined('ABSPATH')) {
 final class MAUS_Settings {
 
     private const DEFAULTS = [
-        // Feedback phase before go-live (§11.9): banner on every member page and "[Test]" in every
-        // email. Set to false at go-live, after resetting the data in WP admin → Ausleihe → Reset.
-        'trial_mode'                => true,
+        // Beta phase (§11.9): real loans, plus a short banner on every member page asking for
+        // feedback when something does not work as expected. Set to false when the beta ends.
+        'beta_mode'                 => true,
         'loan_period_days'          => 28,
         'max_renewals'              => 2,
         'max_concurrent_loans'      => 10,
         'reservation_hold_days'     => 7,
+        // Reserving a game that is on the shelf right now holds one copy for this long, so the member can pick it up.
+        'pickup_hold_hours'         => 3,
         // The reminder goes out this many days before the due date, and renewing opens at the same time.
         'reminder_days_before_due'  => 7,
         'overdue_reminder_days'     => 7,

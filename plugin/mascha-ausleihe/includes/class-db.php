@@ -6,7 +6,7 @@ if (!defined('ABSPATH')) {
 
 final class MAUS_DB {
 
-    private const VERSION = '6';
+    private const VERSION = '7';
     private const OPTION  = 'maus_db_version';
 
     public static function table(string $name): string {
@@ -15,7 +15,7 @@ final class MAUS_DB {
     }
 
     /**
-     * Usage data that the reset after the trial deletes (§11.9). The catalog
+     * Usage data that WP admin → Ausleihe → Reset deletes (§11.9). The catalog
      * (games, game_links, copies with their codes and sticker dates) stays,
      * so printed stickers keep working.
      */
@@ -151,6 +151,7 @@ final class MAUS_DB {
   game_id bigint(20) unsigned NOT NULL,
   member_id bigint(20) unsigned NOT NULL,
   status varchar(12) NOT NULL DEFAULT 'waiting',
+  kind varchar(10) NOT NULL DEFAULT 'queue',
   created_at datetime NOT NULL,
   notified_at datetime DEFAULT NULL,
   hold_until datetime DEFAULT NULL,

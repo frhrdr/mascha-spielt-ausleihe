@@ -23,7 +23,7 @@ final class MAUS_Admin {
         add_submenu_page('maus', 'Members', 'Members', self::CAP, 'maus-members', [self::class, 'render_members']);
         add_submenu_page('maus', 'BGG CSV import', 'CSV import', self::CAP, 'maus-import', [self::class, 'render_import']);
         add_submenu_page('maus', 'Feedback', 'Feedback', self::CAP, 'maus-feedback', [self::class, 'render_feedback']);
-        add_submenu_page('maus', 'Reset after the trial', 'Reset', self::CAP, 'maus-reset', [self::class, 'render_reset']);
+        add_submenu_page('maus', 'Reset all usage data', 'Reset', self::CAP, 'maus-reset', [self::class, 'render_reset']);
     }
 
     public static function render_home(): void {
@@ -238,12 +238,12 @@ final class MAUS_Admin {
         exit;
     }
 
-    /** Deletes all usage data after the trial; keeps the catalog and copy codes. */
+    /** Deletes all usage data (a fresh start); keeps the catalog and copy codes. Real loans are lost. */
     public static function render_reset(): void {
         if (!current_user_can(self::CAP)) {
             wp_die('Not allowed.');
         }
-        echo '<div class="wrap"><h1>Reset after the trial</h1>';
+        echo '<div class="wrap"><h1>Reset all usage data</h1>';
         $with_feedback = !empty($_POST['with_feedback']);
         if (isset($_POST['maus_reset'])) {
             check_admin_referer('maus_reset');
@@ -257,15 +257,14 @@ final class MAUS_Admin {
                         $parts[] = "$n $table";
                     }
                     echo '<div class="notice notice-success"><p>Reset done. Deleted: ' . esc_html(implode(', ', $parts)) . '. '
-                        . 'Next: import the members (Ausleihe → Members), then sign in at /ausleihe as an admin member and send the welcome emails. '
-                        . 'Set <code>trial_mode</code> to false in <code>class-settings.php</code> and deploy, if the trial is over.</p></div>';
+                        . 'Next: import the members (Ausleihe → Members), then sign in at /ausleihe as an admin member and send the welcome emails.</p></div>';
                 } catch (Throwable $e) {
                     echo '<div class="notice notice-error"><p>' . esc_html($e->getMessage()) . ' Nothing was deleted.</p></div>';
                 }
             }
         }
         $counts = MAUS_DB::usage_counts(true);
-        echo '<p>This deletes <strong>all usage data</strong> for a fresh start after the trial. It cannot be undone, so make a database backup first (IONOS control panel).</p>';
+        echo '<p>This deletes <strong>all usage data</strong> for a fresh start. <strong>Loans are real since the beta started:</strong> afterwards nobody can see who has which game, so only use this if that is really intended. It cannot be undone, so make a database backup first (IONOS control panel).</p>';
         echo '<table class="widefat" style="max-width:32rem"><thead><tr><th>Deleted</th><th>Rows now</th></tr></thead><tbody>';
         $labels = ['loans' => 'Loans (with their history)', 'reservations' => 'Reservations', 'issues' => 'Reported issues',
             'members' => 'Members (re-import them afterwards)', 'sessions' => 'Sign-in sessions (everyone is signed out)', 'login_tokens' => 'Unused sign-in links', 'feedback' => 'Feedback (only if ticked below)'];
@@ -299,15 +298,17 @@ final class MAUS_Admin {
         );
         echo '<div class="wrap"><h1>Reservations</h1>';
         echo '<p>Open the game (code link) as an admin member to remove a reservation or borrow a held copy for the member.</p>';
-        echo '<table class="widefat striped"><thead><tr><th>Game</th><th>Member</th><th>Status</th><th>Reserved</th><th>Held copy</th><th>Held until</th></tr></thead><tbody>';
+        echo '<table class="widefat striped"><thead><tr><th>Game</th><th>Member</th><th>Kind</th><th>Status</th><th>Reserved</th><th>Held copy</th><th>Held until</th></tr></thead><tbody>';
         $date = fn(?string $utc) => $utc ? wp_date('Y-m-d', strtotime($utc . ' UTC')) : '';
         foreach ($rows as $r) {
             $code = $r->held_code ?: $r->any_code;
             printf(
-                '<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>',
+                '<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>',
                 $code ? '<a href="' . esc_url(home_url('/c/' . $code)) . '">' . esc_html($r->name) . '</a>' : esc_html($r->name),
-                esc_html($r->member_name), esc_html($r->status), esc_html($date($r->created_at)),
-                $r->held_code ? '<code>' . esc_html($r->held_code) . '</code>' : '', esc_html($date($r->hold_until))
+                esc_html($r->member_name), $r->kind === 'pickup' ? 'pickup (' . (int) MAUS_Settings::get('pickup_hold_hours') . ' h)' : 'queue',
+                esc_html($r->status), esc_html($date($r->created_at)),
+                $r->held_code ? '<code>' . esc_html($r->held_code) . '</code>' : '',
+                $r->hold_until ? esc_html(wp_date('Y-m-d H:i', strtotime($r->hold_until . ' UTC'))) : ''
             );
         }
         echo '</tbody></table>';

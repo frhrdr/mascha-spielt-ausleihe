@@ -19,6 +19,30 @@ final class MAUS_Copies {
         )) ?: null;
     }
 
+    /**
+     * Every game with copies in the collection, for the members' games list:
+     * copies (not retired), lendable, available (lendable, not on loan, not
+     * held) and next_due (earliest due date of its open loans). Who has a
+     * copy is not part of it (D3).
+     */
+    public static function games_overview(): array {
+        global $wpdb;
+        return $wpdb->get_results($wpdb->prepare(
+            'SELECT g.id, g.name, g.type, g.year, g.min_players, g.max_players, g.playtime,
+                    COUNT(DISTINCT c.id) AS copies,
+                    COUNT(DISTINCT CASE WHEN c.lendable = 1 THEN c.id END) AS lendable,
+                    COUNT(DISTINCT CASE WHEN c.lendable = 1 AND l.id IS NULL AND h.id IS NULL THEN c.id END) AS available,
+                    MIN(l.due_at) AS next_due
+             FROM ' . MAUS_DB::table('games') . ' g
+             JOIN ' . MAUS_DB::table('copies') . ' c ON c.game_id = g.id AND c.retired = 0
+             LEFT JOIN ' . MAUS_DB::table('loans') . ' l ON l.copy_id = c.id AND l.returned_at IS NULL
+             LEFT JOIN ' . MAUS_DB::table('reservations') . " h ON h.held_copy_id = c.id AND h.status = 'held' AND h.hold_until > %s
+             GROUP BY g.id, g.name, g.type, g.year, g.min_players, g.max_players, g.playtime
+             ORDER BY g.name",
+            gmdate('Y-m-d H:i:s')
+        ));
+    }
+
     /** The copy's loan that is not returned yet, with the borrower's name and the game id. */
     public static function open_loan(int $copy_id): ?object {
         global $wpdb;

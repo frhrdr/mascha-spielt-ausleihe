@@ -5,7 +5,12 @@ if (!defined('ABSPATH')) {
 }
 
 /**
- * Reservations / waiting list per game (design §5.4, D5). Any copy will do.
+ * Reservations per game (design §5.4, D5, D12). Any copy will do. Two kinds:
+ *
+ * queue  – the game is not available: wait in line; a returned copy is then
+ *          held for reservation_hold_days (with an email)
+ * pickup – a copy is on the shelf right now: it is held at once for
+ *          pickup_hold_hours, so the member can come and get it (no emails)
  *
  * waiting   → in the queue
  * held      → a returned copy (held_copy_id) is kept for the member until hold_until;
@@ -100,31 +105,96 @@ final class MAUS_Reservations {
         if (self::active_for((int) $copy->game_id, (int) $member->id)) {
             return 'already_reserved';
         }
-        $borrowing = $wpdb->get_var($wpdb->prepare(
-            'SELECT 1 FROM ' . MAUS_DB::table('loans') . ' l JOIN ' . MAUS_DB::table('copies') . ' c ON c.id = l.copy_id
-             WHERE c.game_id = %d AND l.member_id = %d AND l.returned_at IS NULL LIMIT 1',
-            $copy->game_id, $member->id
-        ));
-        if ($borrowing) {
+        if (self::borrowing((int) $copy->game_id, (int) $member->id)) {
             return 'already_borrowing';
         }
         return self::available_copies((int) $copy->game_id) ? 'available_now' : null;
     }
 
-    /** @return true|string */
+    /** Queue reservation from the copy page (only offered when no copy is available). @return true|string */
     public static function reserve(object $copy, object $member) {
-        global $wpdb;
         $why = self::cannot_reserve($copy, $member);
-        if ($why) {
-            return $why;
+        return $why ?: self::reserve_game((int) $copy->game_id, $member);
+    }
+
+    /**
+     * Reserve a game from the games list: a pickup hold on an available copy,
+     * or a place in the queue when none is available. @return true|string
+     */
+    public static function reserve_game(int $game_id, object $member) {
+        global $wpdb;
+        $lendable = (int) $wpdb->get_var($wpdb->prepare(
+            'SELECT COUNT(*) FROM ' . MAUS_DB::table('copies') . ' WHERE game_id = %d AND retired = 0 AND lendable = 1', $game_id
+        ));
+        if (!$lendable) {
+            return 'not_lendable';
         }
+        if (self::active_for($game_id, (int) $member->id)) {
+            return 'already_reserved';
+        }
+        if (self::borrowing($game_id, (int) $member->id)) {
+            return 'already_borrowing';
+        }
+        $available = self::available_copies($game_id);
+        // At most as many pickups at once as one can borrow; current loans do not count, they may come back in the same visit.
+        if ($available && self::pickups_held((int) $member->id) >= MAUS_Settings::get('max_concurrent_loans')) {
+            return 'pickup_limit';
+        }
+        foreach ($available as $copy) {
+            if (self::pickup_hold($copy, $member)) {
+                return true;
+            }
+        }
+        // Nothing on the shelf (or just taken by someone else): join the queue.
         $ok = $wpdb->insert(MAUS_DB::table('reservations'), [
-            'game_id'    => $copy->game_id,
+            'game_id'    => $game_id,
             'member_id'  => $member->id,
             'status'     => 'waiting',
+            'kind'       => 'queue',
             'created_at' => gmdate('Y-m-d H:i:s'),
         ]);
         return $ok ? true : 'failed';
+    }
+
+    /** Holds the copy for the member if it is still free; the row lock stops two members getting the same copy. */
+    private static function pickup_hold(object $copy, object $member): bool {
+        global $wpdb;
+        $wpdb->query('START TRANSACTION');
+        $wpdb->query($wpdb->prepare('SELECT id FROM ' . MAUS_DB::table('copies') . ' WHERE id = %d FOR UPDATE', $copy->id));
+        if (MAUS_Copies::open_loan((int) $copy->id) || self::hold_on((int) $copy->id)) {
+            $wpdb->query('ROLLBACK');
+            return false;
+        }
+        $now = time();
+        $ok = $wpdb->insert(MAUS_DB::table('reservations'), [
+            'game_id'      => $copy->game_id,
+            'member_id'    => $member->id,
+            'status'       => 'held',
+            'kind'         => 'pickup',
+            'created_at'   => gmdate('Y-m-d H:i:s', $now),
+            'held_copy_id' => $copy->id,
+            'hold_until'   => gmdate('Y-m-d H:i:s', $now + MAUS_Settings::get('pickup_hold_hours') * HOUR_IN_SECONDS),
+        ]);
+        $wpdb->query($ok ? 'COMMIT' : 'ROLLBACK');
+        return (bool) $ok;
+    }
+
+    /** Pickup holds of the member that have not run out. */
+    public static function pickups_held(int $member_id): int {
+        global $wpdb;
+        return (int) $wpdb->get_var($wpdb->prepare(
+            'SELECT COUNT(*) FROM ' . MAUS_DB::table('reservations') . " WHERE member_id = %d AND kind = 'pickup' AND status = 'held' AND hold_until > %s",
+            $member_id, gmdate('Y-m-d H:i:s')
+        ));
+    }
+
+    private static function borrowing(int $game_id, int $member_id): bool {
+        global $wpdb;
+        return (bool) $wpdb->get_var($wpdb->prepare(
+            'SELECT 1 FROM ' . MAUS_DB::table('loans') . ' l JOIN ' . MAUS_DB::table('copies') . ' c ON c.id = l.copy_id
+             WHERE c.game_id = %d AND l.member_id = %d AND l.returned_at IS NULL LIMIT 1',
+            $game_id, $member_id
+        ));
     }
 
     /** The member withdraws their own, or an admin any. A held copy goes to the next in line. @return true|string */
@@ -199,9 +269,10 @@ final class MAUS_Reservations {
             if (!self::close($r, 'expired')) {
                 continue; // another run got it
             }
+            // Pickup holds just end (D12); a queue hold tells the member it went to the next person.
             $member = MAUS_Members::find((int) $r->member_id);
-            $game = $wpdb->get_var($wpdb->prepare('SELECT name FROM ' . MAUS_DB::table('games') . ' WHERE id = %d', $r->game_id));
-            if ($member && (int) $member->active) {
+            if ($r->kind === 'queue' && $member && (int) $member->active) {
+                $game = $wpdb->get_var($wpdb->prepare('SELECT name FROM ' . MAUS_DB::table('games') . ' WHERE id = %d', $r->game_id));
                 MAUS_Mail::hold_expired($member, (string) $game);
             }
             self::assign_copy((int) $r->held_copy_id);

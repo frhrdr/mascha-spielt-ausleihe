@@ -55,12 +55,8 @@ final class MAUS_Mail {
         }
     }
 
-    /** Every email goes through here; in trial mode it is marked as a test. */
+    /** Every email goes through here. */
     private static function send(object $member, string $subject, string $body): bool {
-        if (MAUS_Settings::get('trial_mode')) {
-            $subject = '[Test] ' . $subject;
-            $body = MAUS_I18n::t('trial_mail_note', $member->language) . "\n\n" . $body;
-        }
         $ok = wp_mail($member->email, $subject, $body);
         if (!$ok) {
             error_log('maus: mail could not be sent to member ' . $member->id);

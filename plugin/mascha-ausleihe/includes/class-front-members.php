@@ -82,26 +82,13 @@ final class MAUS_Front_Members {
                 . '<td class="num">' . (int) $mem->open_loans . '</td></tr>';
         }
 
-        $chips = '';
+        $chips = [];
         foreach ($counts as $tag => $n) {
-            $chips .= '<button type="button" class="chip" data-tag="' . $tag . '" aria-pressed="' . ($tag === 'all' ? 'true' : 'false') . '" onclick="mausChip(this)">'
-                . esc_html(MAUS_I18n::t('chip_' . $tag, $l)) . ' ' . $n . '</button>';
+            $chips[$tag] = MAUS_I18n::t('chip_' . $tag, $l) . ' ' . $n;
         }
-        $list = '<div class="stick">'
-            . '<input id="member-search" type="search" autocomplete="off" placeholder="' . esc_attr(MAUS_I18n::t('filter_placeholder', $l)) . '"'
-            . ' aria-label="' . esc_attr(MAUS_I18n::t('filter_placeholder', $l)) . '" oninput="mausFilter()">'
-            . '<div class="chips">' . $chips . '</div>'
-            . '<p class="muted" id="member-count" aria-live="polite">' . $counts['all'] . ' / ' . $counts['all'] . '</p></div>'
-            . '<table id="members"><thead><tr>'
-            . '<th>' . esc_html(MAUS_I18n::t('name_label', $l)) . '</th><th>' . esc_html(MAUS_I18n::t('role_label', $l)) . '</th>'
-            . '<th class="num" title="' . esc_attr(MAUS_I18n::t('col_loans_long', $l)) . '">' . esc_html(MAUS_I18n::t('col_loans', $l)) . '</th>'
-            . '</tr></thead><tbody>' . $rows . '</tbody></table>'
-            . '<p class="muted" id="member-none" hidden>' . esc_html(MAUS_I18n::t('no_match', $l)) . '</p>'
-            . '<script>var mausTag="all";'
-            . 'function mausChip(b){mausTag=b.dataset.tag;document.querySelectorAll(".chip").forEach(function(c){c.setAttribute("aria-pressed",c===b)});mausFilter()}'
-            . 'function mausFilter(){var q=document.getElementById("member-search").value.trim().toLowerCase(),n=0,rows=document.querySelectorAll("#members tbody tr");'
-            . 'rows.forEach(function(r){var hit=r.dataset.search.indexOf(q)>=0&&(mausTag==="all"||(" "+r.dataset.tags+" ").indexOf(" "+mausTag+" ")>=0);r.hidden=!hit;if(hit)n++});'
-            . 'document.getElementById("member-count").textContent=n+" / "+rows.length;document.getElementById("member-none").hidden=n>0}</script>';
+        $head = '<th>' . esc_html(MAUS_I18n::t('name_label', $l)) . '</th><th>' . esc_html(MAUS_I18n::t('role_label', $l)) . '</th>'
+            . '<th class="num" title="' . esc_attr(MAUS_I18n::t('col_loans_long', $l)) . '">' . esc_html(MAUS_I18n::t('col_loans', $l)) . '</th>';
+        $list = MAUS_Front::filter_table($l, MAUS_I18n::t('filter_placeholder', $l), $chips, $head, $rows, $counts['all']);
 
         $body = $notice . $welcome_box
             . '<p><a href="' . esc_url(home_url('/ausleihe/members/new')) . '">' . esc_html(MAUS_I18n::t('add_member', $l)) . '</a></p>'

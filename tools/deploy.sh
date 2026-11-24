@@ -19,8 +19,8 @@ if [ ! -f "$PLUGIN/$PLUGIN.php" ]; then
     exit 1
 fi
 
-trial=$(grep -Eo "'trial_mode' *=> *(true|false)" "$PLUGIN/includes/class-settings.php" | grep -Eo 'true|false')
-echo "Deploying $PLUGIN (trial_mode = $trial) to $HOST"
+beta=$(grep -Eo "'beta_mode' *=> *(true|false)" "$PLUGIN/includes/class-settings.php" | grep -Eo 'true|false')
+echo "Deploying $PLUGIN (beta_mode = $beta) to $HOST"
 
 # COPYFILE_DISABLE keeps macOS metadata files (._*) out of the archive.
 COPYFILE_DISABLE=1 tar czf - --exclude '.DS_Store' "$PLUGIN" | ssh "$HOST" "

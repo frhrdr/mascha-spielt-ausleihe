@@ -62,6 +62,9 @@ final class MAUS_Front {
             case 'feedback':
                 MAUS_Feedback::page($post);
                 break;
+            case 'spiele':
+                MAUS_Front_Games::page($post);
+                break;
             case 'login':
                 $post ? self::login_post() : self::login_form();
                 break;
@@ -88,6 +91,7 @@ final class MAUS_Front {
         $l = $m->language;
         $role = MAUS_I18n::t('role_' . $m->role, $l);
         $body = '<p>' . esc_html(MAUS_I18n::t('role_line', $l, $role)) . '</p>'
+            . '<p><a class="bigbtn" href="' . esc_url(home_url('/ausleihe/spiele')) . '">' . esc_html(MAUS_I18n::t('games_link', $l)) . '</a></p>'
             . self::my_loans($m)
             . self::my_reservations($m)
             . ($m->role === 'admin' ? '<p><a href="' . esc_url(home_url('/ausleihe/issues')) . '">' . esc_html(MAUS_I18n::t('open_issues', $l, MAUS_Issues::count_open())) . '</a><br>'
@@ -124,6 +128,8 @@ final class MAUS_Front {
             self::page($l, $code, '<p>' . esc_html(MAUS_I18n::t('copy_unknown', $l)) . '</p>');
             return;
         }
+        // A hold that just ran out passes to the next in the queue before anyone else can borrow the copy.
+        MAUS_Reservations::expire_holds();
         if ($post) {
             self::copy_action($copy, $m);
         }
@@ -233,7 +239,7 @@ final class MAUS_Front {
             $status = '<p class="warn">' . esc_html(MAUS_I18n::t('status_onsite', $l)) . '</p>';
         } elseif (($hold = MAUS_Reservations::hold_on((int) $copy->id)) && (int) $hold->member_id !== (int) $m->id) {
             // Held for someone else: only they, or an admin for them, can borrow it (§5.4 option b).
-            $until = self::date($hold->hold_until, $l);
+            $until = self::until($hold->hold_until, $l, $hold->kind === 'pickup');
             $status = '<p class="warn">' . esc_html($is_admin
                 ? MAUS_I18n::t('status_held_admin', $l, $hold->member_name, $until)
                 : MAUS_I18n::t('status_held_other', $l, $until)) . '</p>';
@@ -243,7 +249,7 @@ final class MAUS_Front {
             }
         } else {
             $status = $hold
-                ? '<p class="ok">' . esc_html(MAUS_I18n::t('status_held_mine', $l, self::date($hold->hold_until, $l))) . '</p>'
+                ? '<p class="ok">' . esc_html(MAUS_I18n::t('status_held_mine', $l, self::until($hold->hold_until, $l, $hold->kind === 'pickup'))) . '</p>'
                 : '<p class="ok">' . esc_html(MAUS_I18n::t('status_available', $l)) . '</p>';
             $actions = MAUS_Loans::can_self_serve($m)
                 ? self::action_form($code, 'borrow', MAUS_I18n::t('borrow', $l))
@@ -362,7 +368,7 @@ final class MAUS_Front {
             $held = MAUS_Reservations::for_member((int) $m->id);
             foreach ($held as $r) {
                 if ((int) $r->id === (int) $mine->id) {
-                    $html .= '<p class="ok">' . esc_html(MAUS_I18n::t('held_elsewhere', $l, self::date($r->hold_until, $l))) . ' '
+                    $html .= '<p class="ok">' . esc_html(MAUS_I18n::t('held_elsewhere', $l, self::until($r->hold_until, $l, $r->kind === 'pickup'))) . ' '
                         . '<a href="' . esc_url(home_url('/c/' . $r->held_code)) . '">' . esc_html(trim($r->name . ' ' . $r->held_label) . ' (' . $r->held_code . ')') . '</a></p>';
                 }
             }
@@ -562,7 +568,7 @@ final class MAUS_Front {
         foreach ($list as $r) {
             if ($r->status === 'held') {
                 $html .= '<li><a href="' . esc_url(home_url('/c/' . $r->held_code)) . '">' . esc_html(trim($r->name . ' ' . $r->held_label)) . '</a><br>'
-                    . '<span class="ok">' . esc_html(MAUS_I18n::t('held_until', $l, self::date($r->hold_until, $l))) . '</span></li>';
+                    . '<span class="ok">' . esc_html(MAUS_I18n::t('held_until', $l, self::until($r->hold_until, $l, $r->kind === 'pickup'))) . '</span></li>';
             } else {
                 $html .= '<li>' . esc_html($r->name) . '<br><span class="muted">' . esc_html(MAUS_I18n::t('reserved_position', $l, MAUS_Reservations::position($r))) . '</span></li>';
             }
@@ -573,7 +579,47 @@ final class MAUS_Front {
     /** Where to land after sign-in: only our own pages, never an outside URL. */
     private static function next_path(): string {
         $next = (string) wp_unslash($_POST['next'] ?? $_GET['next'] ?? '');
-        return preg_match('~^/(c/[0-9A-Z]{5}|ausleihe(/issues|/members|/feedback)?)$~', $next) ? $next : '/ausleihe';
+        return preg_match('~^/(c/[0-9A-Z]{5}|ausleihe(/issues|/members|/feedback|/spiele)?)$~', $next) ? $next : '/ausleihe';
+    }
+
+    /**
+     * A table the whole page scrolls through, under a bar pinned to the top
+     * with a search box, quick filters and "shown / total". Rows carry
+     * data-search (lowercase text) and data-tags (space separated);
+     * $chips maps each quick filter tag ('all' first) to its label.
+     * $query pre-fills the search; a hidden input #list-q in a surrounding
+     * form receives the search text, so it survives a POST.
+     */
+    public static function filter_table(string $lang, string $placeholder, array $chips, string $head, string $rows, int $total, string $query = '', string $bar_extra = ''): string {
+        $chip_html = '';
+        foreach ($chips as $tag => $label) {
+            $chip_html .= '<button type="button" class="chip" data-tag="' . esc_attr($tag) . '" aria-pressed="' . ($tag === 'all' ? 'true' : 'false') . '" onclick="mausChip(this)">' . esc_html($label) . '</button>';
+        }
+        return '<div class="stick">' . $bar_extra
+            . '<input id="list-search" type="search" autocomplete="off" value="' . esc_attr($query) . '" placeholder="' . esc_attr($placeholder) . '"'
+            . ' aria-label="' . esc_attr($placeholder) . '" oninput="mausFilter()">'
+            . '<div class="chips">' . $chip_html . '</div>'
+            . '<p class="muted" id="list-count" aria-live="polite">' . $total . ' / ' . $total . '</p></div>'
+            . '<table id="list"><thead><tr>' . $head . '</tr></thead><tbody>' . $rows . '</tbody></table>'
+            . '<p class="muted" id="list-none" hidden>' . esc_html(MAUS_I18n::t('no_match', $lang)) . '</p>'
+            . '<script>var mausTag="all";'
+            . 'function mausChip(b){mausTag=b.dataset.tag;document.querySelectorAll(".chip").forEach(function(c){c.setAttribute("aria-pressed",c===b)});mausFilter()}'
+            . 'function mausFilter(){var q=document.getElementById("list-search").value.trim().toLowerCase(),n=0,rows=document.querySelectorAll("#list tbody tr"),h=document.getElementById("list-q");'
+            . 'if(h)h.value=q;'
+            . 'rows.forEach(function(r){var hit=r.dataset.search.indexOf(q)>=0&&(mausTag==="all"||(" "+r.dataset.tags+" ").indexOf(" "+mausTag+" ")>=0);r.hidden=!hit;if(hit)n++});'
+            . 'document.getElementById("list-count").textContent=n+" / "+rows.length;document.getElementById("list-none").hidden=n>0}'
+            . ($query !== '' ? 'mausFilter();' : '') . '</script>';
+    }
+
+    /** Due and hold times: just the time if it is today, else the date (with the time for short holds). */
+    public static function until(string $utc, string $lang, bool $with_time): string {
+        $ts = strtotime($utc . ' UTC');
+        if (!$with_time) {
+            return self::date($utc, $lang);
+        }
+        return wp_date('Y-m-d', $ts) === wp_date('Y-m-d')
+            ? wp_date('H:i', $ts)
+            : wp_date($lang === 'de' ? 'd.m. H:i' : 'd/m H:i', $ts);
     }
 
     public static function date(string $utc, string $lang): string {
@@ -619,7 +665,10 @@ final class MAUS_Front {
             . '<style>'
             . 'body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#f6f4ef;color:#222}'
             . 'body.has-footer main{padding-bottom:5rem}'
-            . '.trial{background:#dbe8f5;color:#173a5e;padding:.6rem;border-radius:6px;font-size:.9em;margin:0 0 .5rem}'
+            . '.ok-text{color:#2c5d4a}td.act{text-align:right;width:1%;white-space:nowrap}td.act .chip{margin:0}'
+            . 'a.bigbtn{display:block;text-align:center;padding:.7rem;border-radius:6px;background:#2c5d4a;color:#fff;text-decoration:none;font-weight:600}'
+            . '.stick p.ok,.stick p.warn{margin:0 0 .5rem}'
+            . '.beta{background:#dbe8f5;color:#173a5e;padding:.6rem;border-radius:6px;font-size:.9em;margin:0 0 .5rem}'
             . 'footer{position:fixed;left:0;right:0;bottom:0;z-index:2;background:#fff;border-top:1px solid #ddd;padding:.75rem 1rem calc(.75rem + env(safe-area-inset-bottom))}'
             . 'footer nav{max-width:26rem;margin:0 auto;display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem 1rem}footer a{font-weight:600;text-decoration:none}'
             . 'main{max-width:26rem;margin:0 auto;padding:1.5rem 1rem}'
@@ -633,15 +682,15 @@ final class MAUS_Front {
             . '.stick{position:sticky;top:0;z-index:1;background:#f6f4ef;padding:.5rem 0;border-bottom:1px solid #ddd}'
             . '.chips{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.5rem}'
             . 'button.chip{width:auto;margin:0;padding:.35rem .7rem;border-radius:999px;font-size:.9em;background:#fff;color:#2c5d4a;border:1px solid #2c5d4a}'
-            . 'button.chip[aria-pressed=true]{background:#2c5d4a;color:#fff}#member-count{margin:.4rem 0 0}'
+            . 'button.chip[aria-pressed=true]{background:#2c5d4a;color:#fff}#list-count{margin:.4rem 0 0}'
             . 'table{width:100%;border-collapse:collapse;background:#fff}th{background:#ece9e1;text-align:left}'
             . 'th,td{padding:.45rem .5rem;border-bottom:1px solid #eee;vertical-align:top}.num{text-align:right}'
-            . '.email{color:#666;font-size:.85em;word-break:break-all}tr.off td{opacity:.6}#member-none{padding:.5rem}'
+            . '.email{color:#666;font-size:.85em;word-break:break-all}tr.off td{opacity:.6}#list-none{padding:.5rem}'
             . '.check{display:flex;gap:.5rem;align-items:center}.check input{width:auto}div.warn p{margin:0}'
             . 'h2{font-size:1.1rem;margin-top:1.5rem}.loans{padding:0;list-style:none}.loans li{margin:.6rem 0}.late{color:#a33}'
             . 'img{display:block;max-width:100%;max-height:14rem;margin:0 auto 1rem;border-radius:6px}'
             . '</style></head><body' . ($footer_html !== '' ? ' class="has-footer"' : '') . '><main>'
-            . (MAUS_Settings::get('trial_mode') ? '<p class="trial">' . esc_html(MAUS_I18n::t('trial_banner', $lang)) . '</p>' : '')
+            . (MAUS_Settings::get('beta_mode') ? '<p class="beta">' . esc_html(MAUS_I18n::t('beta_banner', $lang)) . '</p>' : '')
             . '<h1>' . esc_html($title) . '</h1>' . $body . '</main>' . $footer_html . '</body></html>';
     }
 }

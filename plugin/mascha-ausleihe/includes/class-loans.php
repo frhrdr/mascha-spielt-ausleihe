@@ -230,7 +230,7 @@ final class MAUS_Loans {
     public static function open_for_member(int $member_id): array {
         global $wpdb;
         return $wpdb->get_results($wpdb->prepare(
-            'SELECT l.*, c.qr_code, c.label, g.name
+            'SELECT l.*, c.qr_code, c.label, c.game_id, g.name
              FROM ' . MAUS_DB::table('loans') . ' l
              JOIN ' . MAUS_DB::table('copies') . ' c ON c.id = l.copy_id
              JOIN ' . MAUS_DB::table('games') . ' g ON g.id = c.game_id
