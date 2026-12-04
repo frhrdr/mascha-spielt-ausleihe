@@ -8,6 +8,7 @@ if (!defined('ABSPATH')) {
 final class MAUS_I18n {
 
     private const STRINGS = [
+        'other_language' => ['de' => 'English', 'en' => 'Deutsch'],
         'login_title'   => ['de' => 'Anmelden', 'en' => 'Sign in'],
         'login_intro'   => ['de' => 'Gib deine E-Mail-Adresse ein. Wir schicken dir einen Link zum Anmelden.', 'en' => 'Enter your email address. We will send you a sign-in link.'],
         'email_label'   => ['de' => 'E-Mail-Adresse', 'en' => 'Email address'],
@@ -24,7 +25,8 @@ final class MAUS_I18n {
         'role_line'     => ['de' => 'Du bist angemeldet als: %s.', 'en' => 'You are signed in as: %s.'],
         'role_new'      => ['de' => 'neues Mitglied', 'en' => 'new member'],
         'role_trusted'  => ['de' => 'Mitglied', 'en' => 'member'],
-        'role_admin'    => ['de' => 'Ausleihe-Team', 'en' => 'lending team'],
+        'role_team'     => ['de' => 'Ausleihe-Team', 'en' => 'lending team'],
+        'role_admin'    => ['de' => 'Admin', 'en' => 'admin'],
         'home_scan'     => ['de' => 'Zum Ausleihen oder Zurückgeben scanne den QR-Code auf der Spieleschachtel mit der Kamera deines Handys.', 'en' => 'To borrow or return a game, scan the QR code on its box with your phone camera.'],
         'my_loans'      => ['de' => 'Deine ausgeliehenen Spiele', 'en' => 'Your borrowed games'],
         'no_loans'      => ['de' => 'Du hast gerade keine Spiele ausgeliehen.', 'en' => 'You have no games borrowed right now.'],
@@ -244,6 +246,38 @@ final class MAUS_I18n {
         'title_hint'           => ['de' => 'Zum Beispiel der deutsche Titel. Leer lassen, um den Namen von BoardGameGeek zu verwenden. Erscheint in der App, in E-Mails und auf neu gedruckten Aufklebern.', 'en' => 'For example the German title. Leave it empty to use the name from BoardGameGeek. Used in the app, in emails and on newly printed stickers.'],
         'title_save'           => ['de' => 'Titel speichern', 'en' => 'Save title'],
         'done_title_saved'     => ['de' => 'Titel gespeichert.', 'en' => 'Title saved.'],
+        'cancel_pending'       => ['de' => 'Stornierung beantragt von %1$s am %2$s: „%3$s“', 'en' => 'Cancellation requested by %1$s on %2$s: "%3$s"'],
+        'cancel_request_heading' => ['de' => 'Stornierung beantragen', 'en' => 'Request cancellation'],
+        'cancel_reason_label'  => ['de' => 'Grund (z. B. falsch gebucht)', 'en' => 'Reason (e.g. recorded by mistake)'],
+        'cancel_request_hint'  => ['de' => 'Ein Admin entscheidet darüber. Bis dahin bleibt die Ausleihe bestehen.', 'en' => 'An admin decides. Until then the loan stays as it is.'],
+        'cancel_request'       => ['de' => 'Stornierung beantragen', 'en' => 'Request cancellation'],
+        'cancel_approve'       => ['de' => 'Stornieren', 'en' => 'Cancel the loan'],
+        'cancel_reject'        => ['de' => 'Ablehnen', 'en' => 'Reject'],
+        'cancel_requests_link' => ['de' => 'Stornierungsanfragen (%d)', 'en' => 'Cancellation requests (%d)'],
+        'cancel_requests_title'=> ['de' => 'Stornierungsanfragen', 'en' => 'Cancellation requests'],
+        'no_cancel_requests'   => ['de' => 'Keine offenen Anfragen.', 'en' => 'No open requests.'],
+        'cancel_request_line'  => ['de' => 'Ausgeliehen von %1$s am %2$s · beantragt von %3$s am %4$s', 'en' => 'Borrowed by %1$s on %2$s · requested by %3$s on %4$s'],
+        'done_cancel_requested'=> ['de' => 'Stornierung beantragt. Ein Admin entscheidet darüber.', 'en' => 'Cancellation requested. An admin will decide.'],
+        'done_cancel_rejected' => ['de' => 'Anfrage abgelehnt, die Ausleihe bleibt bestehen.', 'en' => 'Request rejected, the loan stays.'],
+        'err_empty_reason'     => ['de' => 'Bitte gib einen Grund an.', 'en' => 'Please give a reason.'],
+        'err_already_requested'=> ['de' => 'Für diese Ausleihe ist schon eine Stornierung beantragt.', 'en' => 'A cancellation has already been requested for this loan.'],
+        'notifications_link'   => ['de' => 'Benachrichtigungen', 'en' => 'Notifications'],
+        'notifications_title'  => ['de' => 'Benachrichtigungen', 'en' => 'Notifications'],
+        'notifications_intro'  => ['de' => 'Über welche Ereignisse möchtest du eine E-Mail bekommen?', 'en' => 'Which events do you want an email about?'],
+        'notifications_default_team' => ['de' => 'Du hast noch nichts ausgewählt: Für das Ausleihe-Team sind alle E-Mails zunächst aus.', 'en' => 'You have not chosen yet: for the lending team all emails start switched off.'],
+        'notifications_default_admin'=> ['de' => 'Du hast noch nichts ausgewählt: Für Admins sind alle E-Mails zunächst an.', 'en' => 'You have not chosen yet: for admins all emails start switched on.'],
+        'notify_issues'        => ['de' => 'Ein Problem wurde gemeldet (fehlende Teile, Schäden)', 'en' => 'A problem was reported (missing parts, damage)'],
+        'notify_found'         => ['de' => 'Jemand hat ein ausgeliehenes Spiel im Regal gefunden', 'en' => 'Someone found a borrowed game on the shelf'],
+        'notify_overdue'       => ['de' => 'Wöchentliche Liste überfälliger Ausleihen (montags)', 'en' => 'Weekly list of overdue loans (Mondays)'],
+        'notify_feedback'      => ['de' => 'Feedback zur App', 'en' => 'Feedback about the app'],
+        'notify_cancel_requests' => ['de' => 'Das Ausleihe-Team beantragt eine Stornierung', 'en' => 'The lending team requests a cancellation'],
+        'email_admin_only_hint'=> ['de' => 'Die E-Mail-Adresse kann nur ein Admin ändern.', 'en' => 'Only an admin can change the email address.'],
+        'err_email_admin_only' => ['de' => 'Die E-Mail-Adresse kann nur ein Admin ändern.', 'en' => 'Only an admin can change the email address.'],
+        'mail_cancel_subject'  => ['de' => 'Stornierung beantragt: %s', 'en' => 'Cancellation requested: %s'],
+        'mail_cancel_body'     => [
+            'de' => "%1\$s bittet darum, die Ausleihe von %2\$s (Code %3\$s) an %4\$s zu stornieren:\n\n%5\$s\n\nEntscheiden: %6\$s",
+            'en' => "%1\$s asks to cancel the loan of %2\$s (code %3\$s) to %4\$s:\n\n%5\$s\n\nDecide: %6\$s",
+        ],
         'cancel'               => ['de' => 'Abbrechen', 'en' => 'Cancel'],
         'done_borrowed'        => ['de' => 'Ausgeliehen. Viel Spaß!', 'en' => 'Borrowed. Have fun!'],
         'done_renewed'         => ['de' => 'Verlängert.', 'en' => 'Renewed.'],
@@ -282,7 +316,11 @@ final class MAUS_I18n {
         return $args ? vsprintf($text, $args) : $text;
     }
 
-    /** Language from the browser, German by default. */
+    /**
+     * Language before sign-in: ?lang (the switch on the sign-in page, or a
+     * member's sign-in link) wins; otherwise English for English browsers and
+     * German for all others. After sign-in the member's own language is used.
+     */
     public static function detect(): string {
         if (in_array($_GET['lang'] ?? '', MAUS_Members::LANGUAGES, true)) {
             return $_GET['lang'];

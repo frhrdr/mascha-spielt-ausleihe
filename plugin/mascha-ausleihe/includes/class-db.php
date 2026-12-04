@@ -6,7 +6,7 @@ if (!defined('ABSPATH')) {
 
 final class MAUS_DB {
 
-    private const VERSION = '8';
+    private const VERSION = '9';
     private const OPTION  = 'maus_db_version';
 
     public static function table(string $name): string {
@@ -62,6 +62,7 @@ final class MAUS_DB {
     public static function install(): void {
         global $wpdb;
         require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+        $from = (int) get_option(self::OPTION, 0); // 0 = fresh install
 
         $charset = $wpdb->get_charset_collate();
         $t = fn(string $n) => self::table($n);
@@ -122,6 +123,7 @@ final class MAUS_DB {
   active tinyint(1) NOT NULL DEFAULT 1,
   external_id varchar(100) DEFAULT NULL,
   welcomed_at datetime DEFAULT NULL,
+  notifications varchar(255) DEFAULT NULL,
   created_at datetime NOT NULL,
   PRIMARY KEY  (id),
   UNIQUE KEY email (email)
@@ -142,6 +144,9 @@ final class MAUS_DB {
   reminded_before_at datetime DEFAULT NULL,
   reminded_due_at datetime DEFAULT NULL,
   reminded_overdue_at datetime DEFAULT NULL,
+  cancel_requested_at datetime DEFAULT NULL,
+  cancel_requested_by bigint(20) unsigned DEFAULT NULL,
+  cancel_reason text,
   PRIMARY KEY  (id),
   KEY copy_open (copy_id,returned_at),
   KEY member_open (member_id,returned_at)
@@ -216,6 +221,11 @@ final class MAUS_DB {
 
         foreach ($schemas as $sql) {
             dbDelta($sql);
+        }
+        // Version 9 split the lending team (D13): the old role "admin" was the
+        // lending team and becomes "team"; admins are then promoted by hand.
+        if ($from > 0 && $from < 9) {
+            $wpdb->query("UPDATE {$t('members')} SET role = 'team' WHERE role = 'admin'");
         }
         update_option(self::OPTION, self::VERSION, false);
     }

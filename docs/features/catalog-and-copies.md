@@ -50,7 +50,7 @@ When the club owns several boxes of the same game, the import labels them `#1`, 
 
 The BGG export only has BGG's main name, mostly English. Each copy can therefore have its **own title**, e.g. the German one printed on the box:
 
-- Admin members enter it on the copy page under **Titel dieses Exemplars** (**Titel speichern**). An empty field means the BGG name.
+- Staff enter it on the copy page under **Titel dieses Exemplars** (**Titel speichern**). An empty field means the BGG name.
 - Wherever one copy is shown (copy page, stickers, loans, reservations, emails, WP admin lists), its title is used, else the BGG name. The copy page and the WP admin catalog then also show "Auf BoardGameGeek: …".
 - The games list shows a game's copy titles with the BGG name underneath, sorts by them, and finds both names.
 - The BGG import never changes titles. Stickers printed before a title was entered keep the old name until reprinted.

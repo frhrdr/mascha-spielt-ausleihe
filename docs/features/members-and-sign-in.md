@@ -4,9 +4,9 @@
 
 ## Members
 
-The app keeps its own small member list (not WordPress users): name, email, role (`new`, `trusted`, `admin`, see [README](README.md#roles)), language (`de`, `en`), active flag, optional `external_id` for a future club database, and when the welcome email went out. Nobody can register themselves; admins add members (D4).
+The app keeps its own small member list (not WordPress users): name, email, role (`new`, `trusted`, `team`, `admin`, see [roles-and-rights.md](roles-and-rights.md)), language (`de`, `en`), active flag, optional `external_id` for a future club database, and when the welcome email went out. Nobody can register themselves; staff add members (D4).
 
-The member's language decides the language of their pages and emails. Before sign-in, the browser language is used.
+The member's language decides the language of their pages and emails. Before sign-in, an English browser gets English and every other browser German. **English** / **Deutsch** at the top of the sign-in page switches the language (`?lang=…`), and a member's emailed sign-in link opens the confirmation page in that member's language.
 
 ## Sign-in without passwords
 
@@ -27,23 +27,24 @@ Details:
 
 Contains a sign-in link that is valid for **7 days** (`welcome_link_days`), single use like any sign-in link, and a short explanation of scanning. When it went out is stored (`welcomed_at`).
 
-Ways to send it, all for admin members on `/ausleihe/members`:
+Ways to send it, on `/ausleihe/members`:
 
 - tick **Willkommens-E-Mail … jetzt senden** when adding a member (ticked by default),
 - **Willkommens-E-Mail senden** / **Erneut senden (neuer Anmelde-Link)** on a member's page,
-- **An alle N senden** on the list: every active member who never got one (e.g. after a CSV import).
+- **An alle N senden** on the list (admins only): every active member who never got one (e.g. after a CSV import).
 
 Inactive members get no emails.
 
-## Managing members (admin members)
+## Managing members (staff)
 
-`/ausleihe/members`, linked as **Mitglieder verwalten** from an admin's start page.
+`/ausleihe/members`, linked as **Mitglieder verwalten** from a staff member's start page. What team members and admins may change differs, see [roles-and-rights.md](roles-and-rights.md#staff-rights).
 
 - **List:** table with name, email, role, language and number of borrowed games; inactive members last and dimmed. A bar pinned to the top holds a search box (name or email, filters while typing), quick filters **Alle / Nicht begrüßt / Mit Ausleihen**, and "shown / total".
 - **Add** (`+ Mitglied hinzufügen`): name, email, role, language. The email must be unique.
 - **Edit** (tap a name): same fields, plus the welcome email, the member's borrowed games, and access.
-- **Deactivate:** the member and their history stay, but all their sessions and unused sign-in links end, and they cannot sign in. The confirmation warns if they still have games. **Wieder aktivieren** undoes it.
-- An admin cannot remove the admin role from themselves or deactivate themselves, so the club always keeps one admin.
+- **Deactivate** (admins): the member and their history stay, but all their sessions and unused sign-in links end, and they cannot sign in. The confirmation warns if they still have games. **Wieder aktivieren** undoes it.
+- Team members only give the roles `new` and `trusted`, see existing email addresses read-only, and cannot deactivate anyone. Admins give every role.
+- Nobody can change their own role, and an admin cannot deactivate themselves, so the club always keeps one admin.
 
 ## Member CSV import (WP admin)
 

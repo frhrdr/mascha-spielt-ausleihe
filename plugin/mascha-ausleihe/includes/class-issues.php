@@ -29,7 +29,7 @@ final class MAUS_Issues {
     /** The resolving admin must say what was done. @return true|string */
     public static function resolve(int $issue_id, object $admin, string $note) {
         global $wpdb;
-        if ($admin->role !== 'admin') {
+        if (!MAUS_Members::is_staff($admin)) {
             return 'not_allowed';
         }
         $note = trim($note);

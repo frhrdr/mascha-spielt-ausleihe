@@ -201,7 +201,7 @@ final class MAUS_Reservations {
     public static function cancel(int $reservation_id, object $by) {
         global $wpdb;
         $r = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . MAUS_DB::table('reservations') . ' WHERE id = %d', $reservation_id));
-        if (!$r || ((int) $r->member_id !== (int) $by->id && $by->role !== 'admin')) {
+        if (!$r || ((int) $r->member_id !== (int) $by->id && !MAUS_Members::is_staff($by))) {
             return 'not_allowed';
         }
         if (!self::close($r, 'cancelled')) {

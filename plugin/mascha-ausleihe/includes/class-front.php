@@ -13,7 +13,7 @@ final class MAUS_Front {
     private const REWRITE_VERSION = '2';
 
     /** Error keys from MAUS_Loans that the copy page shows as 'err_<key>'. */
-    private const ERRORS = ['not_allowed', 'not_lendable', 'limit', 'taken', 'no_renewals', 'too_early', 'already_returned', 'already_resolved', 'empty_note', 'reserved', 'reserved_renew', 'already_reserved', 'already_borrowing', 'available_now', 'reservation_gone', 'empty_report', 'no_member', 'bad_date', 'failed'];
+    private const ERRORS = ['not_allowed', 'not_lendable', 'limit', 'taken', 'no_renewals', 'too_early', 'already_returned', 'already_resolved', 'empty_note', 'empty_reason', 'already_requested', 'reserved', 'reserved_renew', 'already_reserved', 'already_borrowing', 'available_now', 'reservation_gone', 'empty_report', 'no_member', 'bad_date', 'failed'];
 
     public static function boot(): void {
         add_action('init', [self::class, 'register_rules']);
@@ -65,6 +65,12 @@ final class MAUS_Front {
             case 'spiele':
                 MAUS_Front_Games::page($post);
                 break;
+            case 'notifications':
+                MAUS_Front_Staff::notifications_page($post);
+                break;
+            case 'cancellations':
+                MAUS_Front_Staff::cancellations_page($post);
+                break;
             case 'login':
                 $post ? self::login_post() : self::login_form();
                 break;
@@ -94,8 +100,7 @@ final class MAUS_Front {
             . '<p><a class="bigbtn" href="' . esc_url(home_url('/ausleihe/spiele')) . '">' . esc_html(MAUS_I18n::t('games_link', $l)) . '</a></p>'
             . self::my_loans($m)
             . self::my_reservations($m)
-            . ($m->role === 'admin' ? '<p><a href="' . esc_url(home_url('/ausleihe/issues')) . '">' . esc_html(MAUS_I18n::t('open_issues', $l, MAUS_Issues::count_open())) . '</a><br>'
-                . '<a href="' . esc_url(home_url('/ausleihe/members')) . '">' . esc_html(MAUS_I18n::t('members_link', $l)) . '</a></p>' : '')
+            . (MAUS_Members::is_staff($m) ? self::staff_links($m) : '')
             . '<p>' . esc_html(MAUS_I18n::t('home_scan', $l)) . '</p>'
             . '<form method="post" action="' . esc_url(home_url('/ausleihe/logout')) . '">'
             . '<input type="hidden" name="csrf" value="' . esc_attr(MAUS_Auth::csrf_token()) . '">'
@@ -164,9 +169,9 @@ final class MAUS_Front {
             return;
         }
 
-        // Admin correction of the open loan (§5.3).
-        $is_admin = $m->role === 'admin';
-        $edit_loan = isset($_GET['edit']) && $is_admin && !$copy->retired ? MAUS_Copies::open_loan((int) $copy->id) : null;
+        // Staff (team and admins) correct the open loan (§5.3, D13).
+        $is_staff = MAUS_Members::is_staff($m);
+        $edit_loan = isset($_GET['edit']) && $is_staff && !$copy->retired ? MAUS_Copies::open_loan((int) $copy->id) : null;
         if ($edit_loan) {
             $body = '<form method="post" action="' . esc_url(home_url('/c/' . $code)) . '">'
                 . '<input type="hidden" name="csrf" value="' . esc_attr(MAUS_Auth::csrf_token()) . '">'
@@ -175,7 +180,7 @@ final class MAUS_Front {
                 . '<label for="due">' . esc_html(MAUS_I18n::t('due_date', $l)) . '</label>'
                 . '<input id="due" type="date" name="due" required value="' . esc_attr(wp_date('Y-m-d', strtotime($edit_loan->due_at . ' UTC'))) . '">'
                 . '<button>' . esc_html(MAUS_I18n::t('save', $l)) . '</button></form>'
-                . self::action_form($code, 'cancel', MAUS_I18n::t('cancel_loan', $l), ['loan' => $edit_loan->id], 'secondary', MAUS_I18n::t('cancel_loan_confirm', $l))
+                . self::cancel_section($edit_loan, $m, $code, $l)
                 . '<p><a href="' . esc_url(home_url('/c/' . $code)) . '">' . esc_html(MAUS_I18n::t('cancel', $l)) . '</a></p>';
             self::page($l, MAUS_I18n::t('edit_title', $l), '<p class="muted">' . esc_html($title) . '</p>' . $body);
             return;
@@ -201,7 +206,7 @@ final class MAUS_Front {
         $err = (string) ($_GET['err'] ?? '');
         if (in_array($err, self::ERRORS, true)) {
             $notice = '<p class="warn">' . esc_html(MAUS_I18n::t('err_' . $err, $l, MAUS_Settings::get('max_concurrent_loans'))) . '</p>';
-        } elseif (in_array($done, ['borrowed', 'renewed', 'returned', 'thanks', 'reported', 'corrected', 'cancelled', 'resolved', 'reserved', 'reservation_cancelled', 'title_saved'], true)) {
+        } elseif (in_array($done, ['borrowed', 'renewed', 'returned', 'thanks', 'reported', 'corrected', 'cancelled', 'resolved', 'reserved', 'reservation_cancelled', 'title_saved', 'cancel_requested', 'cancel_rejected'], true)) {
             $notice = '<p class="ok">' . esc_html(MAUS_I18n::t('done_' . $done, $l)) . '</p>';
         }
 
@@ -222,13 +227,13 @@ final class MAUS_Front {
             } else {
                 $actions .= self::action_form($code, 'renew', MAUS_I18n::t('renew', $l, $left), ['loan' => $loan->id], 'secondary');
             }
-            $actions .= $is_admin ? $edit_link : '';
+            $actions .= $is_staff ? $edit_link : '';
         } elseif ($loan) {
-            // Only admins see who has a game (D3).
-            $status = '<p class="warn">' . esc_html($m->role === 'admin'
+            // Only staff see who has a game (D3).
+            $status = '<p class="warn">' . esc_html($is_staff
                 ? MAUS_I18n::t('status_on_loan_admin', $l, $loan->member_name, self::date($loan->due_at, $l))
                 : MAUS_I18n::t('status_on_loan', $l)) . '</p>';
-            if ($is_admin) {
+            if ($is_staff) {
                 $actions = self::action_form($code, 'return', MAUS_I18n::t('record_return', $l), ['loan' => $loan->id], '', MAUS_I18n::t('record_return_confirm', $l, $loan->member_name))
                     . $edit_link;
             } elseif (MAUS_Loans::can_self_serve($m)) {
@@ -238,12 +243,12 @@ final class MAUS_Front {
         } elseif (!$copy->lendable) {
             $status = '<p class="warn">' . esc_html(MAUS_I18n::t('status_onsite', $l)) . '</p>';
         } elseif (($hold = MAUS_Reservations::hold_on((int) $copy->id)) && (int) $hold->member_id !== (int) $m->id) {
-            // Held for someone else: only they, or an admin for them, can borrow it (§5.4 option b).
+            // Held for someone else: only they, or staff for them, can borrow it (§5.4 option b).
             $until = self::until($hold->hold_until, $l, $hold->kind === 'pickup');
-            $status = '<p class="warn">' . esc_html($is_admin
+            $status = '<p class="warn">' . esc_html($is_staff
                 ? MAUS_I18n::t('status_held_admin', $l, $hold->member_name, $until)
                 : MAUS_I18n::t('status_held_other', $l, $until)) . '</p>';
-            if ($is_admin) {
+            if ($is_staff) {
                 $actions = self::action_form($code, 'borrow_for', MAUS_I18n::t('borrow_for_holder', $l, $hold->member_name), ['member' => $hold->member_id])
                     . self::action_form($code, 'cancel_reservation', MAUS_I18n::t('cancel_hold', $l), ['reservation' => $hold->id], 'secondary', MAUS_I18n::t('cancel_hold_confirm', $l, $hold->member_name));
             }
@@ -255,7 +260,7 @@ final class MAUS_Front {
                 ? self::action_form($code, 'borrow', MAUS_I18n::t('borrow', $l))
                     . '<p class="muted">' . esc_html(MAUS_I18n::t('borrow_hint', $l, self::date(gmdate('Y-m-d H:i:s', time() + MAUS_Settings::get('loan_period_days') * DAY_IN_SECONDS), $l))) . '</p>'
                 : '<p>' . esc_html(MAUS_I18n::t('borrow_via_team', $l)) . '</p>';
-            if ($is_admin) {
+            if ($is_staff) {
                 $actions .= '<form method="post" action="' . esc_url(home_url('/c/' . $code)) . '">'
                     . '<input type="hidden" name="csrf" value="' . esc_attr(MAUS_Auth::csrf_token()) . '">'
                     . '<input type="hidden" name="do" value="borrow_for">'
@@ -264,11 +269,14 @@ final class MAUS_Front {
             }
         }
 
+        if ($is_staff && $loan && $loan->cancel_requested_at) {
+            $status .= '<p class="warn">' . esc_html(MAUS_I18n::t('cancel_pending', $l, (string) $loan->requested_by_name, self::date($loan->cancel_requested_at, $l), $loan->cancel_reason)) . '</p>';
+        }
         $reservations = $copy->retired || !$copy->lendable ? '' : self::reservation_box($copy, $m, $code, $loan);
 
         // Admins see and resolve this copy's open reports here.
         $issues = '';
-        if ($is_admin && ($open = MAUS_Issues::open((int) $copy->id))) {
+        if ($is_staff && ($open = MAUS_Issues::open((int) $copy->id))) {
             $issues = '<h2>' . esc_html(MAUS_I18n::t('issues_title', $l)) . '</h2><ul class="loans">';
             foreach ($open as $issue) {
                 $issues .= self::issue_item($issue, $l, '/c/' . $code, false);
@@ -282,7 +290,7 @@ final class MAUS_Front {
             . ($copy->title !== '' ? '<p class="muted">' . esc_html(MAUS_I18n::t('bgg_name', $l, $copy->bgg_name)) . '</p>' : '')
             . '<p class="muted">' . esc_html(MAUS_I18n::t('copy_code', $l, $code)) . '</p>'
             . $status . $actions . $reservations . $issues
-            . ($is_admin ? self::title_form($copy, $code, $l) : '')
+            . ($is_staff ? self::title_form($copy, $code, $l) : '')
             . ($copy->retired ? '' : '<p><a href="' . esc_url(home_url('/c/' . $code . '?report=1')) . '">' . esc_html(MAUS_I18n::t('report_link', $l)) . '</a></p>');
         self::page($l, $title, $body);
     }
@@ -318,8 +326,16 @@ final class MAUS_Front {
                 $result = $loan ? MAUS_Loans::cancel($loan, $m) : 'already_returned';
                 $query = 'done=cancelled';
                 break;
+            case 'request_cancel':
+                $result = $loan ? MAUS_Loans::request_cancel($loan, $m, (string) wp_unslash($_POST['reason'] ?? '')) : 'already_returned';
+                $query = 'done=cancel_requested';
+                break;
+            case 'reject_cancel':
+                $result = $loan ? MAUS_Loans::reject_cancel($loan, $m) : 'already_returned';
+                $query = 'done=cancel_rejected';
+                break;
             case 'title':
-                $result = $m->role !== 'admin' ? 'not_allowed'
+                $result = !MAUS_Members::is_staff($m) ? 'not_allowed'
                     : (MAUS_Copies::set_title((int) $copy->id, (string) wp_unslash($_POST['title'] ?? '')) ? true : 'failed');
                 $query = 'done=title_saved';
                 break;
@@ -387,7 +403,7 @@ final class MAUS_Front {
                 . '<p class="muted">' . esc_html(MAUS_I18n::t('reserve_hint', $l, MAUS_Settings::get('reservation_hold_days'))) . '</p>';
         }
 
-        $queue = $m->role === 'admin' ? MAUS_Reservations::queue((int) $copy->game_id) : [];
+        $queue = MAUS_Members::is_staff($m) ? MAUS_Reservations::queue((int) $copy->game_id) : [];
         if ($queue) {
             $html .= '<h2>' . esc_html(MAUS_I18n::t('queue_title', $l)) . '</h2><ul class="loans">';
             foreach ($queue as $i => $r) {
@@ -398,6 +414,30 @@ final class MAUS_Front {
             $html .= '</ul>';
         }
         return $html;
+    }
+
+    /**
+     * On the correction page: admins cancel a loan (and decide open requests),
+     * team members request a cancellation with a reason (D13).
+     */
+    private static function cancel_section(object $loan, object $m, string $code, string $l): string {
+        if (MAUS_Members::is_admin($m)) {
+            return ($loan->cancel_requested_at
+                    ? self::action_form($code, 'reject_cancel', MAUS_I18n::t('cancel_reject', $l), ['loan' => $loan->id], 'secondary')
+                    : '')
+                . self::action_form($code, 'cancel', MAUS_I18n::t($loan->cancel_requested_at ? 'cancel_approve' : 'cancel_loan', $l), ['loan' => $loan->id], 'secondary', MAUS_I18n::t('cancel_loan_confirm', $l));
+        }
+        if ($loan->cancel_requested_at) {
+            return '<p class="muted">' . esc_html(MAUS_I18n::t('cancel_pending', $l, (string) $loan->requested_by_name, self::date($loan->cancel_requested_at, $l), $loan->cancel_reason)) . '</p>';
+        }
+        return '<h2>' . esc_html(MAUS_I18n::t('cancel_request_heading', $l)) . '</h2>'
+            . '<form method="post" action="' . esc_url(home_url('/c/' . $code)) . '">'
+            . '<input type="hidden" name="csrf" value="' . esc_attr(MAUS_Auth::csrf_token()) . '">'
+            . '<input type="hidden" name="do" value="request_cancel"><input type="hidden" name="loan" value="' . (int) $loan->id . '">'
+            . '<label for="reason">' . esc_html(MAUS_I18n::t('cancel_reason_label', $l)) . '</label>'
+            . '<textarea id="reason" name="reason" rows="3" maxlength="1000" required></textarea>'
+            . '<p class="muted">' . esc_html(MAUS_I18n::t('cancel_request_hint', $l)) . '</p>'
+            . '<button class="secondary">' . esc_html(MAUS_I18n::t('cancel_request', $l)) . '</button></form>';
     }
 
     /** Admins give a copy its own title, e.g. the German one on the box; empty means the BGG name. */
@@ -422,13 +462,13 @@ final class MAUS_Front {
         return $html . '</select>';
     }
 
-    /** All open reports, for admin members (§4). */
+    /** All open reports, for staff (§4). */
     private static function issues_page(bool $post): void {
         $m = MAUS_Auth::current_member();
         if (!$m) {
             self::go('/ausleihe/login?next=' . rawurlencode('/ausleihe/issues'));
         }
-        if ($m->role !== 'admin') {
+        if (!MAUS_Members::is_staff($m)) {
             self::go('/ausleihe');
         }
         $l = $m->language;
@@ -498,8 +538,13 @@ final class MAUS_Front {
             self::go($next);
         }
         $l = MAUS_I18n::detect();
-        $body = '<p>' . esc_html(MAUS_I18n::t('login_intro', $l)) . '</p>' . $notice
-            . '<form method="post" action="' . esc_url(home_url('/ausleihe/login')) . '">'
+        // Switch to the other language; the form posts with ?lang so the reply stays in it.
+        $other = $l === 'de' ? 'en' : 'de';
+        $lang_query = fn(string $lang) => $lang === 'de' ? '' : '?lang=' . $lang;
+        $switch = add_query_arg(array_filter(['lang' => $other, 'next' => $next !== '/ausleihe' ? $next : null]), home_url('/ausleihe/login'));
+        $body = '<p class="lang"><a href="' . esc_url($switch) . '" hreflang="' . $other . '">' . esc_html(MAUS_I18n::t('other_language', $l)) . '</a></p>'
+            . '<p>' . esc_html(MAUS_I18n::t('login_intro', $l)) . '</p>' . $notice
+            . '<form method="post" action="' . esc_url(home_url('/ausleihe/login' . $lang_query($l))) . '">'
             . wp_nonce_field('maus_login', '_wpnonce', true, false)
             . '<input type="hidden" name="next" value="' . esc_attr($next) . '">'
             . '<label for="email">' . esc_html(MAUS_I18n::t('email_label', $l)) . '</label>'
@@ -530,7 +575,7 @@ final class MAUS_Front {
             return;
         }
         $body = '<p>' . esc_html(MAUS_I18n::t('confirm_text', $l)) . '</p>'
-            . '<form method="post" action="' . esc_url(home_url('/ausleihe/login/confirm')) . '">'
+            . '<form method="post" action="' . esc_url(home_url('/ausleihe/login/confirm' . ($l === 'de' ? '' : '?lang=' . $l))) . '">'
             . wp_nonce_field('maus_confirm', '_wpnonce', true, false)
             . '<input type="hidden" name="token" value="' . esc_attr($token) . '">'
             . '<input type="hidden" name="next" value="' . esc_attr(self::next_path()) . '">'
@@ -561,6 +606,22 @@ final class MAUS_Front {
     }
 
     /* ---------------- helpers (the public ones are shared with MAUS_Front_Members) ---------------- */
+
+    /** Start page links for team members and admins. */
+    private static function staff_links(object $m): string {
+        $l = $m->language;
+        $links = ['/ausleihe/issues' => MAUS_I18n::t('open_issues', $l, MAUS_Issues::count_open())];
+        if (MAUS_Members::is_admin($m)) {
+            $links['/ausleihe/cancellations'] = MAUS_I18n::t('cancel_requests_link', $l, count(MAUS_Loans::cancel_requests()));
+        }
+        $links['/ausleihe/members'] = MAUS_I18n::t('members_link', $l);
+        $links['/ausleihe/notifications'] = MAUS_I18n::t('notifications_link', $l);
+        $html = '';
+        foreach ($links as $path => $label) {
+            $html .= '<a href="' . esc_url(home_url($path)) . '">' . esc_html($label) . '</a><br>';
+        }
+        return '<p>' . $html . '</p>';
+    }
 
     private static function my_loans(object $m): string {
         $l = $m->language;
@@ -598,7 +659,7 @@ final class MAUS_Front {
     /** Where to land after sign-in: only our own pages, never an outside URL. */
     private static function next_path(): string {
         $next = (string) wp_unslash($_POST['next'] ?? $_GET['next'] ?? '');
-        return preg_match('~^/(c/[0-9A-Z]{5}|ausleihe(/issues|/members|/feedback|/spiele)?)$~', $next) ? $next : '/ausleihe';
+        return preg_match('~^/(c/[0-9A-Z]{5}|ausleihe(/issues|/members|/feedback|/spiele|/notifications|/cancellations)?)$~', $next) ? $next : '/ausleihe';
     }
 
     /**
@@ -691,6 +752,7 @@ final class MAUS_Front {
             . '.stick p.ok,.stick p.warn{margin:0 0 .5rem}'
             . 'header.top{display:flex;align-items:center;gap:.75rem;margin-bottom:.5rem}'
             . 'a.logo{flex:none;display:block}a.logo img{display:block;width:80px;height:auto;max-height:none;margin:0;border-radius:0}'
+            . 'p.lang{text-align:right;margin:0}'
             . '.beta{flex:1;background:#dbe8f5;color:#173a5e;padding:.6rem;border-radius:6px;font-size:.9em;margin:0}'
             . 'footer{position:fixed;left:0;right:0;bottom:0;z-index:2;background:#fff;border-top:1px solid #ddd;padding:.75rem 1rem calc(.75rem + env(safe-area-inset-bottom))}'
             . 'footer nav{max-width:26rem;margin:0 auto;display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem 1rem}footer a{font-weight:600;text-decoration:none}'

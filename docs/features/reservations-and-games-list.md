@@ -30,7 +30,7 @@ If two members reserve the last copy at the same moment, only one gets the picku
 
 ## Holds
 
-A held copy can only be borrowed by the member it is held for, or by an admin for them ("Für X ausleihen"). Others see "Für ein anderes Mitglied zurückgelegt bis … Bitte nicht mitnehmen." (D10). Pickup holds stay on the normal shelf; queue holds go to the **reservation shelf** (the returner is told).
+A held copy can only be borrowed by the member it is held for, or by staff for them ("Für X ausleihen"). Others see "Für ein anderes Mitglied zurückgelegt bis … Bitte nicht mitnehmen." (D10). Pickup holds stay on the normal shelf; queue holds go to the **reservation shelf** (the returner is told).
 
 - If the member borrows a different copy of the game, their reservation is fulfilled and the held copy goes to the next in line.
 - When a hold runs out unused, it **expires** and the copy goes to the next in the queue (with a new 7-day hold and email). If the only copy was pickup-held, others could queue meanwhile.
@@ -44,6 +44,6 @@ A held copy can only be borrowed by the member it is held for, or by an admin fo
 ## Cancelling
 
 - The member: **Reservierung aufheben** on the copy page or **Aufheben** in the games list.
-- An admin: **Reservierung aufheben** for a hold, **Entfernen** in the queue shown on the copy page.
+- Staff: **Reservierung aufheben** for a hold, **Entfernen** in the queue shown on the copy page.
 
 Cancelling a hold passes the copy to the next in line. WP admin → **Ausleihe → Reservations** lists all open reservations read-only.

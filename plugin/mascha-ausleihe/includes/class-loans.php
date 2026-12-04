@@ -14,9 +14,9 @@ if (!defined('ABSPATH')) {
  */
 final class MAUS_Loans {
 
-    /** Trusted members and admins borrow by scan; new members borrow through an admin (§4). */
+    /** Trusted members and staff borrow by scan; new members borrow through the lending team (§4). */
     public static function can_self_serve(object $member): bool {
-        return in_array($member->role, ['trusted', 'admin'], true);
+        return in_array($member->role, ['trusted', 'team', 'admin'], true);
     }
 
     /** @return true|string */
@@ -40,7 +40,7 @@ final class MAUS_Loans {
      * the page shows each member's current count. @return true|string
      */
     public static function borrow_for(object $copy, int $member_id, object $admin) {
-        if ($admin->role !== 'admin') {
+        if (!MAUS_Members::is_staff($admin)) {
             return 'not_allowed';
         }
         $member = MAUS_Members::find($member_id);
@@ -89,7 +89,7 @@ final class MAUS_Loans {
      */
     public static function correct(object $loan, object $admin, int $member_id, string $due_date) {
         global $wpdb;
-        if ($admin->role !== 'admin') {
+        if (!MAUS_Members::is_staff($admin)) {
             return 'not_allowed';
         }
         $member = MAUS_Members::find($member_id);
@@ -114,7 +114,7 @@ final class MAUS_Loans {
      */
     public static function cancel(object $loan, object $admin) {
         global $wpdb;
-        if ($admin->role !== 'admin') {
+        if (!MAUS_Members::is_admin($admin)) {
             return 'not_allowed';
         }
         $deleted = $wpdb->delete(MAUS_DB::table('loans'), ['id' => $loan->id, 'returned_at' => null]);
@@ -123,6 +123,57 @@ final class MAUS_Loans {
         }
         MAUS_Reservations::assign_copy((int) $loan->copy_id);
         return true;
+    }
+
+    /**
+     * Team members cannot cancel loans themselves (D13): they ask an admin,
+     * with a reason. The loan stays as it is until an admin approves
+     * (cancel) or rejects the request. @return true|string
+     */
+    public static function request_cancel(object $loan, object $team, string $reason) {
+        global $wpdb;
+        if (!MAUS_Members::is_staff($team)) {
+            return 'not_allowed';
+        }
+        $reason = trim($reason);
+        if ($reason === '') {
+            return 'empty_reason';
+        }
+        $updated = $wpdb->query($wpdb->prepare(
+            'UPDATE ' . MAUS_DB::table('loans') . ' SET cancel_requested_at = %s, cancel_requested_by = %d, cancel_reason = %s
+             WHERE id = %d AND returned_at IS NULL AND cancel_requested_at IS NULL',
+            gmdate('Y-m-d H:i:s'), $team->id, mb_substr($reason, 0, 1000), $loan->id
+        ));
+        if ($updated !== 1) {
+            return 'already_requested';
+        }
+        MAUS_Mail::cancel_requested(self::find((int) $loan->id), $team, $reason);
+        return true;
+    }
+
+    /** An admin keeps the loan; the request is dropped. @return true|string */
+    public static function reject_cancel(object $loan, object $admin) {
+        global $wpdb;
+        if (!MAUS_Members::is_admin($admin)) {
+            return 'not_allowed';
+        }
+        $wpdb->update(MAUS_DB::table('loans'), ['cancel_requested_at' => null, 'cancel_requested_by' => null, 'cancel_reason' => null], ['id' => $loan->id]);
+        return true;
+    }
+
+    /** Open loans with a cancellation request, oldest request first, for admins. */
+    public static function cancel_requests(): array {
+        global $wpdb;
+        return $wpdb->get_results(
+            'SELECT l.*, m.name AS member_name, rq.name AS requested_by_name, c.qr_code, c.label, ' . MAUS_Copies::NAME_SQL . ' AS name
+             FROM ' . MAUS_DB::table('loans') . ' l
+             JOIN ' . MAUS_DB::table('members') . ' m ON m.id = l.member_id
+             LEFT JOIN ' . MAUS_DB::table('members') . ' rq ON rq.id = l.cancel_requested_by
+             JOIN ' . MAUS_DB::table('copies') . ' c ON c.id = l.copy_id
+             JOIN ' . MAUS_DB::table('games') . ' g ON g.id = c.game_id
+             WHERE l.returned_at IS NULL AND l.cancel_requested_at IS NOT NULL
+             ORDER BY l.cancel_requested_at'
+        );
     }
 
     /** Renewing opens reminder_days_before_due days before the due date (also when overdue). */
@@ -177,7 +228,7 @@ final class MAUS_Loans {
         if ($updated !== 1) {
             return 'already_returned';
         }
-        if (!$own && $member->role !== 'admin') {
+        if (!$own && !MAUS_Members::is_staff($member)) {
             MAUS_Mail::found_on_shelf(self::find((int) $loan->id), $member);
         }
         MAUS_Reservations::assign_copy((int) $loan->copy_id);

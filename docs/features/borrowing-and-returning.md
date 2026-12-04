@@ -10,17 +10,17 @@ Shows the name (own title or BGG name) with the copy number, expansion, players,
 
 | Status | What the member sees and can do |
 |---|---|
-| Available | **Ausleihen** (trusted members and admins), with the due date. New members: "wende dich an das Ausleihe-Team" |
+| Available | **Ausleihen** (trusted members and staff), with the due date. New members: "wende dich an das Ausleihe-Team" |
 | Borrowed by me | Due date (warning if overdue), **Zurückgeben**, **Verlängern (noch N×)** once renewing is open |
-| Borrowed by someone else | "Gerade ausgeliehen." Admins also see who and until when. Trusted members: **Ich habe es im Regal gefunden** |
+| Borrowed by someone else | "Gerade ausgeliehen." Staff also see who and until when. Trusted members: **Ich habe es im Regal gefunden** |
 | Held for me | "Für dich zurückgelegt bis …" and **Ausleihen** |
-| Held for someone else | "… bitte nicht mitnehmen". Admins see for whom |
+| Held for someone else | "… bitte nicht mitnehmen". Staff see for whom |
 | Not lendable | "Nur vor Ort spielbar" |
 | Retired | "nicht mehr in unserer Sammlung" |
 
-Below: the reservation box (see [reservations](reservations-and-games-list.md)), **Fehlt etwas oder ist etwas kaputt?**, and for admins open problem reports, the queue and the title field.
+Below: the reservation box (see [reservations](reservations-and-games-list.md)), **Fehlt etwas oder ist etwas kaputt?**, and for staff open problem reports, the queue and the title field.
 
-Only admins see who has a game (D3).
+Only staff see who has a game (D3).
 
 ## Borrowing
 
@@ -46,15 +46,15 @@ The question stays open for the returner for one hour. If the game is reserved, 
 
 ## Found on the shelf
 
-On an open shelf, returns get forgotten. If the app shows a game as borrowed but it is on the shelf, any trusted member can tap **Ich habe es im Regal gefunden** (with a confirmation). The loan is closed, the finder recorded as returner, and all admins get an email.
+On an open shelf, returns get forgotten. If the app shows a game as borrowed but it is on the shelf, any trusted member can tap **Ich habe es im Regal gefunden** (with a confirmation). The loan is closed, the finder recorded as returner, and staff who chose this notification get an email.
 
-## Admin desk flow
+## Staff desk flow
 
-Admin members do this on the copy page (§5.3):
+Team members and admins do this on the copy page (§5.3):
 
-- **Für ein Mitglied ausleihen:** pick any active member (also new ones); the list shows how many games each has. The 10-game limit does not apply here (admins may override, §4). For a copy held for someone, the button is **Für X ausleihen**.
+- **Für ein Mitglied ausleihen:** pick any active member (also new ones); the list shows how many games each has. The 10-game limit does not apply here (staff may override, §4). For a copy held for someone, the button is **Für X ausleihen**.
 - **Rückgabe buchen:** return anyone's loan, without the "found on shelf" email.
 - **Ausleihe korrigieren:** change the borrower or the due date (due at the end of that day). Resets the reminders of that loan.
-- **Ausleihe stornieren (falsch gebucht):** deletes a loan recorded by mistake, so it does not count in the history.
+- **Ausleihe stornieren (falsch gebucht)** (admins): deletes a loan recorded by mistake, so it does not count in the history. Team members instead **request** the cancellation with a reason, and an admin approves or rejects it, see [roles-and-rights.md](roles-and-rights.md#cancellation-requests).
 
 A page left open for a while cannot close a newer loan: every button carries the loan it was shown for, and the action only applies if that loan is still the open one.

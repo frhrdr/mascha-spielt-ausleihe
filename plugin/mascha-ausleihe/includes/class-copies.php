@@ -61,9 +61,10 @@ final class MAUS_Copies {
     public static function open_loan(int $copy_id): ?object {
         global $wpdb;
         return $wpdb->get_row($wpdb->prepare(
-            'SELECT l.*, m.name AS member_name, c.game_id
+            'SELECT l.*, m.name AS member_name, rq.name AS requested_by_name, c.game_id
              FROM ' . MAUS_DB::table('loans') . ' l
              JOIN ' . MAUS_DB::table('members') . ' m ON m.id = l.member_id
+             LEFT JOIN ' . MAUS_DB::table('members') . ' rq ON rq.id = l.cancel_requested_by
              JOIN ' . MAUS_DB::table('copies') . ' c ON c.id = l.copy_id
              WHERE l.copy_id = %d AND l.returned_at IS NULL
              ORDER BY l.checked_out_at DESC LIMIT 1',

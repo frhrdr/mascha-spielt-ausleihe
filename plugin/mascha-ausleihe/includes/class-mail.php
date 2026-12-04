@@ -19,7 +19,7 @@ final class MAUS_Mail {
     }
 
     public static function feedback(object $from, string $page, string $text): void {
-        self::to_admins('mail_feedback_subject', [$from->name], 'mail_feedback_body', [$from->name, $text, $page, admin_url('admin.php?page=maus-feedback')]);
+        self::notify('feedback', 'mail_feedback_subject', [$from->name], 'mail_feedback_body', [$from->name, $text, $page, admin_url('admin.php?page=maus-feedback')]);
     }
 
     /** $kind: 'before', 'due' or 'overdue' (MAUS_Jobs). */
@@ -43,11 +43,9 @@ final class MAUS_Mail {
         return self::send($member, MAUS_I18n::t('hold_expired_subject', $l, $game), MAUS_I18n::t('hold_expired_body', $l, $member->name, $game));
     }
 
-    /** Weekly list of overdue loans for every active admin, in their language. */
+    /** Weekly list of overdue loans for staff who want it, each in their language. */
     public static function overdue_digest(array $loans): void {
-        global $wpdb;
-        $admins = $wpdb->get_results("SELECT * FROM " . MAUS_DB::table('members') . " WHERE role = 'admin' AND active = 1");
-        foreach ($admins as $a) {
+        foreach (MAUS_Members::notification_recipients('overdue') as $a) {
             $lines = array_map(fn($loan) => '- ' . trim($loan->name . ' ' . $loan->label) . ' (' . $loan->qr_code . '): '
                 . $loan->member_name . ', ' . MAUS_I18n::t('due_overdue', $a->language, MAUS_Front::date($loan->due_at, $a->language)), $loans);
             self::send($a, MAUS_I18n::t('digest_subject', $a->language, count($loans)),
@@ -67,22 +65,29 @@ final class MAUS_Mail {
     /** Someone closed another member's loan because the game was back on the shelf. */
     public static function found_on_shelf(object $loan, object $finder): void {
         $game = trim($loan->name . ' ' . $loan->label);
-        self::to_admins('mail_found_subject', [$game], 'mail_found_body', [
+        self::notify('found', 'mail_found_subject', [$game], 'mail_found_body', [
             $game, $loan->qr_code, $finder->name, $loan->member_name, home_url('/c/' . $loan->qr_code),
         ]);
     }
 
     public static function issue_reported(object $copy, object $reporter, string $text): void {
         $game = trim($copy->name . ' ' . $copy->label);
-        self::to_admins('mail_issue_subject', [$game], 'mail_issue_body', [
+        self::notify('issues', 'mail_issue_subject', [$game], 'mail_issue_body', [
             $game, $copy->qr_code, $reporter->name, $text, home_url('/c/' . $copy->qr_code),
         ]);
     }
 
-    private static function to_admins(string $subject_key, array $subject_args, string $body_key, array $body_args): void {
-        global $wpdb;
-        $admins = $wpdb->get_results("SELECT * FROM " . MAUS_DB::table('members') . " WHERE role = 'admin' AND active = 1");
-        foreach ($admins as $a) {
+    /** A team member asks the admins to cancel a loan (D13). */
+    public static function cancel_requested(object $loan, object $by, string $reason): void {
+        $game = trim($loan->name . ' ' . $loan->label);
+        self::notify('cancel_requests', 'mail_cancel_subject', [$game], 'mail_cancel_body', [
+            $by->name, $game, $loan->qr_code, $loan->member_name, $reason, home_url('/ausleihe/cancellations'),
+        ]);
+    }
+
+    /** To the staff members who want this category (MAUS_Members::wants), each in their language. */
+    private static function notify(string $category, string $subject_key, array $subject_args, string $body_key, array $body_args): void {
+        foreach (MAUS_Members::notification_recipients($category) as $a) {
             self::send($a, MAUS_I18n::t($subject_key, $a->language, ...$subject_args), MAUS_I18n::t($body_key, $a->language, ...$body_args));
         }
     }

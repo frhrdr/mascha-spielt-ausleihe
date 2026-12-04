@@ -10,8 +10,59 @@ if (!defined('ABSPATH')) {
  */
 final class MAUS_Members {
 
-    public const ROLES     = ['new', 'trusted', 'admin'];
+    /** new and trusted are members; team (Ausleihe-Team) and admin are staff (§4, D13). */
+    public const ROLES     = ['new', 'trusted', 'team', 'admin'];
     public const LANGUAGES = ['de', 'en'];
+
+    /** Notification categories (emails to staff) and who may choose them. */
+    public const NOTIFICATIONS = [
+        'issues'          => ['team', 'admin'],
+        'found'           => ['team', 'admin'],
+        'overdue'         => ['team', 'admin'],
+        'feedback'        => ['team', 'admin'],
+        'cancel_requests' => ['admin'],
+    ];
+
+    /** Team members and admins: the lending team's day-to-day rights. */
+    public static function is_staff(object $member): bool {
+        return in_array($member->role, ['team', 'admin'], true);
+    }
+
+    public static function is_admin(object $member): bool {
+        return $member->role === 'admin';
+    }
+
+    /** Categories the member may choose, in display order. */
+    public static function notification_choices(object $member): array {
+        return array_keys(array_filter(self::NOTIFICATIONS, fn($roles) => in_array($member->role, $roles, true)));
+    }
+
+    /**
+     * Whether the member gets this kind of email. Until they choose
+     * (notifications NULL), admins get everything and team members nothing.
+     */
+    public static function wants(object $member, string $category): bool {
+        if (!in_array($category, self::notification_choices($member), true)) {
+            return false;
+        }
+        if ($member->notifications === null) {
+            return self::is_admin($member);
+        }
+        return in_array($category, explode(',', $member->notifications), true);
+    }
+
+    public static function set_notifications(object $member, array $categories): bool {
+        global $wpdb;
+        $chosen = array_values(array_intersect(self::notification_choices($member), $categories));
+        return $wpdb->update(MAUS_DB::table('members'), ['notifications' => implode(',', $chosen)], ['id' => $member->id]) !== false;
+    }
+
+    /** Active staff members who want this kind of email. */
+    public static function notification_recipients(string $category): array {
+        global $wpdb;
+        $staff = $wpdb->get_results("SELECT * FROM " . MAUS_DB::table('members') . " WHERE role IN ('team', 'admin') AND active = 1");
+        return array_values(array_filter($staff, fn($m) => self::wants($m, $category)));
+    }
 
     public static function find_by_email(string $email): ?object {
         global $wpdb;
@@ -37,9 +88,12 @@ final class MAUS_Members {
     }
 
     /**
-     * Adds ($member null) or updates a member from the admin form. An admin
-     * cannot take the admin role away from themselves, so the club always
-     * keeps one. @return int|string member id, or an error key
+     * Adds ($member null) or updates a member from the staff form (D13).
+     * Team members may only give the roles new and trusted, leave team and
+     * admin members' roles alone, and cannot change an existing member's
+     * email (whoever controls the address can sign in as that member). An
+     * admin cannot take the admin role away from themselves, so the club
+     * always keeps one. @return int|string member id, or an error key
      */
     public static function save(?object $member, array $input, object $admin) {
         global $wpdb;
@@ -57,7 +111,17 @@ final class MAUS_Members {
         if ($other && (!$member || (int) $other->id !== (int) $member->id)) {
             return 'email_taken';
         }
-        if ($member && (int) $member->id === (int) $admin->id && $row['role'] !== 'admin') {
+        if (!self::is_admin($admin)) {
+            if ($member && !in_array($member->role, ['new', 'trusted'], true)) {
+                $row['role'] = $member->role; // the form shows no role field then
+            } elseif (!in_array($row['role'], ['new', 'trusted'], true)) {
+                return 'not_allowed';
+            }
+            if ($member && $row['email'] !== $member->email) {
+                return 'email_admin_only';
+            }
+        }
+        if ($member && (int) $member->id === (int) $admin->id && $row['role'] !== $member->role) {
             return 'own_role';
         }
         if ($member) {
@@ -73,6 +137,9 @@ final class MAUS_Members {
      */
     public static function set_active(object $member, bool $active, object $admin) {
         global $wpdb;
+        if (!self::is_admin($admin)) {
+            return 'not_allowed';
+        }
         if (!$active && (int) $member->id === (int) $admin->id) {
             return 'own_account';
         }

@@ -5,13 +5,16 @@ if (!defined('ABSPATH')) {
 }
 
 /**
- * Member management for admin members (§4, §5.5) under /ausleihe/members:
+ * Member management for staff (§4, §5.5, D13) under /ausleihe/members:
  * list, add, edit, deactivate, welcome emails. On the member pages rather
  * than in WP admin, because lending-team volunteers have no WordPress login.
+ * Team members add members and edit names, languages and the roles new and
+ * trusted; admins also give the team and admin roles, change existing email
+ * addresses, deactivate members and send the welcome email to everyone.
  */
 final class MAUS_Front_Members {
 
-    private const ERRORS = ['member_fields', 'email_taken', 'own_role', 'own_account', 'welcome_failed', 'failed'];
+    private const ERRORS = ['member_fields', 'email_taken', 'own_role', 'own_account', 'welcome_failed', 'not_allowed', 'email_admin_only', 'failed'];
     private const DONE   = ['saved', 'welcome_sent', 'deactivated', 'activated'];
 
     /** $sub is '' (list), 'new' or a member id. */
@@ -20,7 +23,7 @@ final class MAUS_Front_Members {
         if (!$admin) {
             MAUS_Front::go('/ausleihe/login?next=' . rawurlencode('/ausleihe/members'));
         }
-        if ($admin->role !== 'admin') {
+        if (!MAUS_Members::is_staff($admin)) {
             MAUS_Front::go('/ausleihe');
         }
         if ($post && !MAUS_Auth::csrf_ok((string) ($_POST['csrf'] ?? ''))) {
@@ -48,7 +51,7 @@ final class MAUS_Front_Members {
         }
 
         $unwelcomed = count(MAUS_Members::unwelcomed());
-        $welcome_box = $unwelcomed
+        $welcome_box = $unwelcomed && MAUS_Members::is_admin($admin)
             ? '<div class="warn"><p>' . esc_html(MAUS_I18n::t('unwelcomed_box', $l, $unwelcomed)) . '</p>'
                 . MAUS_Front::button_form('/ausleihe/members', 'welcome_all', MAUS_I18n::t('welcome_all', $l, $unwelcomed), [], 'secondary', MAUS_I18n::t('welcome_all_confirm', $l, $unwelcomed))
                 . '</div>'
@@ -98,7 +101,7 @@ final class MAUS_Front_Members {
 
     /** "Send to all who have none yet", e.g. after the CSV import. */
     private static function welcome_all(object $admin): void {
-        if (($_POST['do'] ?? '') !== 'welcome_all') {
+        if (($_POST['do'] ?? '') !== 'welcome_all' || !MAUS_Members::is_admin($admin)) {
             MAUS_Front::go('/ausleihe/members');
         }
         $sent = 0;
@@ -115,6 +118,14 @@ final class MAUS_Front_Members {
         $v = fn(string $f, string $default = '') => (string) ($input[$f] ?? ($member->$f ?? $default));
         $path = '/ausleihe/members/' . ($member ? (int) $member->id : 'new');
 
+        // What this staff member may change (MAUS_Members::save checks it again): admins give every
+        // role but their own; team members only new and trusted, and keep existing email addresses.
+        $is_admin = MAUS_Members::is_admin($admin);
+        $own = $member && (int) $member->id === (int) $admin->id;
+        $role_choices = $own ? [] : ($is_admin ? MAUS_Members::ROLES
+            : (!$member || in_array($member->role, ['new', 'trusted'], true) ? ['new', 'trusted'] : []));
+        $email_locked = $member && !$is_admin;
+
         $options = function (string $name, array $values, string $current) use ($l): string {
             $html = '<select id="' . $name . '" name="' . $name . '">';
             foreach ($values as $value) {
@@ -130,8 +141,12 @@ final class MAUS_Front_Members {
             . '<label for="name">' . esc_html(MAUS_I18n::t('name_label', $l)) . '</label>'
             . '<input id="name" name="name" required maxlength="150" value="' . esc_attr($v('name')) . '">'
             . '<label for="email">' . esc_html(MAUS_I18n::t('email_label', $l)) . '</label>'
-            . '<input id="email" type="email" name="email" required inputmode="email" value="' . esc_attr($v('email')) . '">'
-            . '<label for="role">' . esc_html(MAUS_I18n::t('role_label', $l)) . '</label>' . $options('role', MAUS_Members::ROLES, $v('role', 'new'))
+            . '<input id="email" type="email" name="email" required inputmode="email" value="' . esc_attr($v('email')) . '"' . ($email_locked ? ' readonly' : '') . '>'
+            . ($email_locked ? '<p class="muted">' . esc_html(MAUS_I18n::t('email_admin_only_hint', $l)) . '</p>' : '')
+            . '<label for="role">' . esc_html(MAUS_I18n::t('role_label', $l)) . '</label>'
+            . ($role_choices
+                ? $options('role', $role_choices, $v('role', 'new'))
+                : '<p>' . esc_html(MAUS_I18n::t('role_' . $member->role, $l)) . '</p><input type="hidden" name="role" value="' . esc_attr($member->role) . '">')
             . '<label for="language">' . esc_html(MAUS_I18n::t('language_label', $l)) . '</label>' . $options('language', MAUS_Members::LANGUAGES, $v('language', 'de'))
             . (!$member ? '<label class="check"><input type="checkbox" name="welcome" value="1"' . (($input['welcome'] ?? '1') ? ' checked' : '') . '> '
                 . esc_html(MAUS_I18n::t('send_welcome_now', $l)) . '</label>' : '')
@@ -166,7 +181,7 @@ final class MAUS_Front_Members {
             $html .= '</ul>';
         }
 
-        if ((int) $member->id !== (int) $admin->id) {
+        if ((int) $member->id !== (int) $admin->id && MAUS_Members::is_admin($admin)) {
             $html .= '<h2>' . esc_html(MAUS_I18n::t('access_heading', $l)) . '</h2>';
             if ((int) $member->active) {
                 $confirm = MAUS_I18n::t('deactivate_confirm', $l, $member->name)

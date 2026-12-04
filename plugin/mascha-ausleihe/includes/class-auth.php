@@ -52,7 +52,10 @@ final class MAUS_Auth {
             'expires_at' => gmdate('Y-m-d H:i:s', time() + $valid_seconds),
             'created_at' => gmdate('Y-m-d H:i:s'),
         ]);
-        return home_url('/ausleihe/login/confirm') . '?token=' . $token . ($next !== '' ? '&next=' . rawurlencode($next) : '');
+        // The confirmation page opens before sign-in, so the link carries the member's language.
+        return home_url('/ausleihe/login/confirm') . '?token=' . $token
+            . ($member->language !== 'de' ? '&lang=' . rawurlencode($member->language) : '')
+            . ($next !== '' ? '&next=' . rawurlencode($next) : '');
     }
 
     /** Ends all sessions and unused links of a member, e.g. when deactivated. */

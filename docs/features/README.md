@@ -1,6 +1,6 @@
 # Ausleihe: feature documentation
 
-What the lending app of Mascha spielt does, page by page and rule by rule. State: 2026-11-24 (plugin DB version 8, beta phase).
+What the lending app of Mascha spielt does, page by page and rule by rule. State: 2026-12-04 (plugin DB version 9, beta phase).
 
 The app is the WordPress plugin `plugin/mascha-ausleihe` on machbarschaft-suedstadt.de. Members use it on their phones: they scan the QR sticker on a game box to borrow or return it, reserve games, and report problems. The lending team (admin members) manages members and corrects loans from the same phone pages; the catalog, stickers and lists are in WP admin.
 
@@ -8,6 +8,7 @@ The app is the WordPress plugin `plugin/mascha-ausleihe` on machbarschaft-suedst
 
 | File | What it covers |
 |---|---|
+| [roles-and-rights.md](roles-and-rights.md) | The four roles, what team members and admins may do, cancellation requests, notification settings |
 | [members-and-sign-in.md](members-and-sign-in.md) | Roles, sign-in without passwords, sessions, welcome emails, managing members |
 | [catalog-and-copies.md](catalog-and-copies.md) | Games and copies, the BGG CSV import, copy codes, copy numbers and own titles |
 | [stickers.md](stickers.md) | The QR stickers: layout, printing, reprinting |
@@ -27,9 +28,10 @@ Other documents: `docs/design.md` (design, decisions D1–D12, implementation st
 |---|---|---|
 | `new` | neues Mitglied | Browse, see own loans, reserve, report problems, give feedback. Borrows **through the lending team**, not by scanning |
 | `trusted` | Mitglied | Everything above, plus borrow, renew and return by scanning, and close a loan found on the shelf |
-| `admin` | Ausleihe-Team | Everything above, plus borrow and return on behalf of others, correct and cancel loans, manage reservations, resolve problem reports, manage members, set copy titles |
+| `team` | Ausleihe-Team | Everything above, plus the desk flow (borrow and return for others, correct loans, request cancellations), queues, problem reports, copy titles, adding members, notification emails by choice |
+| `admin` | Admin | Everything, plus giving the team and admin roles, changing email addresses, deactivating members, cancelling loans and deciding cancellation requests |
 
-Admin members are app members, not WordPress users. WP admin (catalog, imports, stickers, lists) needs a WordPress login with the `manage_options` capability. See [members-and-sign-in.md](members-and-sign-in.md).
+**Staff** means team members and admins. The full table of rights: [roles-and-rights.md](roles-and-rights.md). App roles are not WordPress users; WP admin (catalog, imports, stickers, lists) needs a WordPress login with the `manage_options` capability.
 
 ## Page map
 
@@ -37,12 +39,14 @@ Member pages (standalone mobile pages, German or English by the member's languag
 
 | Address | Page | Who |
 |---|---|---|
-| `/ausleihe` | Start page: own loans and reservations, link to the games list; for admins links to members and problem reports | signed in |
+| `/ausleihe` | Start page: own loans and reservations, link to the games list; for staff links to problem reports, members and notifications, for admins also cancellation requests | signed in |
 | `/ausleihe/spiele` | Games list with search and reserve buttons | signed in |
 | `/c/<code>` | One copy (the sticker's QR code points here) | signed in |
 | `/ausleihe/feedback` | Feedback form | signed in |
-| `/ausleihe/issues` | Open problem reports | admins |
-| `/ausleihe/members`, `/ausleihe/members/<id>`, `/ausleihe/members/new` | Member management | admins |
+| `/ausleihe/issues` | Open problem reports | staff |
+| `/ausleihe/notifications` | Notification settings | staff |
+| `/ausleihe/cancellations` | Open cancellation requests | admins |
+| `/ausleihe/members`, `/ausleihe/members/<id>`, `/ausleihe/members/new` | Member management | staff (some actions admins only) |
 | `/ausleihe/login`, `/ausleihe/login/confirm`, `/ausleihe/logout` | Sign-in and sign-out | everyone |
 
 Every page starts with the Mascha spielt logo top left, which links to the start page; during the beta a short notice beside it asks for feedback. Every signed-in page has a footer fixed to the bottom with **Feedback geben** and **Zur Übersicht** (plus page-specific back links).
@@ -73,5 +77,6 @@ WP admin: **Ausleihe** → Overview, Catalog, Loans, Reservations, Issues, Stick
 | `class-front.php` | Member pages: routing, start page, copy page, sign-in, shared layout |
 | `class-front-games.php` | Games list |
 | `class-front-members.php` | Member management pages |
+| `class-front-staff.php` | Notification settings and cancellation requests |
 | `class-admin.php` | WP admin pages |
 | `class-stickers.php` | Sticker sheets |
