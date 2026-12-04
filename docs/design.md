@@ -419,6 +419,7 @@ What every feature does, page by page: `docs/features/README.md`.
 | `docs/design.md` | This document |
 | `plugin/mascha-ausleihe/` | The WordPress plugin (Option A). Main file `mascha-ausleihe.php`, classes in `includes/class-*.php`, prefix `MAUS_` |
 | `docs/assets/` | Source files, e.g. the original logo (the app uses a cropped copy in `plugin/mascha-ausleihe/assets/logo.png`) |
+| `data/copy-codes.csv` | Which code belongs to which copy, i.e. what is on the printed stickers (backup and transfer, see `docs/features/catalog-and-copies.md`) |
 | `tools/deploy.sh` | Deploys the plugin to the live site over SSH (§11.2) |
 | `tools/ms-hosting-check/` | Throwaway diagnostics plugin. **Already used, deactivated and removed from the live site.** Keep only as a record |
 
@@ -503,8 +504,8 @@ Columns include `objectname`, `objectid`, `collid`, `own`, `itemtype`,
 Goal: club members use the app for **real loans** from the start, as a beta. A short banner on every page asks them to give feedback when something does not work as expected. (Until 2026-11-02 the plan was a trial without real loans and a reset afterwards; that was dropped. The Reset page still exists, but would now delete real loans.)
 
 1. **Deploy** with `tools/deploy.sh` (§11.2), `beta_mode` = `true`.
-2. **Catalog:** WP admin → **Ausleihe → CSV import** with the BGG export. This creates the copy codes on the live site.
-3. **Stickers:** borrowing and returning need a copy's page, which members open by scanning the sticker (or typing its code). Print the stickers from the live site (**Ausleihe → Stickers**, §11.6 step 1) and put them on the boxes before inviting anyone.
+2. **Catalog:** WP admin → **Ausleihe → CSV import** with the **same** BGG export that was used locally. This creates the copies, with new random codes at first.
+3. **Codes from the stickers:** the stickers were printed from the local site on 2026-12-04, so their codes are in `data/copy-codes.csv`. WP admin → **Ausleihe → Copy codes** → upload that file → the preview should say 537 copies get a new code and none are missing → **Apply codes**. Then scan a few stickers to check. (Borrowing and returning need a copy's page, which members open by scanning the sticker.)
 4. **Members:** WP admin → **Ausleihe → Members** → CSV import. Include yourself with role `admin`.
 5. **Check email delivery first:** request a sign-in link for yourself at `/ausleihe/login` and, in Gmail, open the mail → ⋮ → **Show original**: `SPF: PASS` and `DKIM: PASS` should be listed (§11.5). If not, fix that before inviting anyone, or the welcome mails may land in spam.
 6. **Invite:** sign in, open `/ausleihe/members` → **Send to all N**. Hand out the manual (`docs/anleitung/anleitung-spieleausleihe.pdf`).

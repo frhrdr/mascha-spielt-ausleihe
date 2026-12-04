@@ -12,6 +12,7 @@ The **Ausleihe** menu in WP admin needs a WordPress login with the `manage_optio
 | **Reservations** | All waiting and held reservations: game, member, kind (queue or 3-hour pickup), status, held copy, held until. Read-only |
 | **Issues** | Open or resolved problem reports with reporter, text, and for resolved ones when, by whom and what was done. Read-only ([details](problems-and-feedback.md)) |
 | **Stickers** | Print sticker sheets ([details](stickers.md)) |
+| **Copy codes** | Download the table of copy codes, or upload it to give the copies these codes ([details](catalog-and-copies.md#the-code-table-backup-and-transfer)) |
 | **Members** | Member list with "Welcomed" date, and the member CSV import ([details](members-and-sign-in.md#member-csv-import-wp-admin)) |
 | **CSV import** | BGG collection import ([details](catalog-and-copies.md#bgg-csv-import)) |
 | **Feedback** | All feedback, newest first, **Download CSV** ([details](problems-and-feedback.md#feedback)) |

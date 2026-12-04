@@ -49,7 +49,7 @@ Every page starts with the Mascha spielt logo top left, which links to the start
 
 The logo in the app is `plugin/mascha-ausleihe/assets/logo.png` (240 × 153 px, transparent outside the red shape, shown 80 px wide). The browser tab shows `assets/favicon.png` (64 × 64, the shape centred in a transparent square); `assets/apple-touch-icon.png` (180 × 180, white background) is the icon when a member adds the page to an iPhone home screen. All three are made from the original `docs/assets/logo-mascha-spielt.jpeg`.
 
-WP admin: **Ausleihe** → Overview, Catalog, Loans, Reservations, Issues, Stickers, Members, CSV import, Feedback, Reset. See [wp-admin.md](wp-admin.md).
+WP admin: **Ausleihe** → Overview, Catalog, Loans, Reservations, Issues, Stickers, Copy codes, Members, CSV import, Feedback, Reset. See [wp-admin.md](wp-admin.md).
 
 ## Code map
 
@@ -61,6 +61,7 @@ WP admin: **Ausleihe** → Overview, Catalog, Loans, Reservations, Issues, Stick
 | `class-members.php` | Members, member CSV import, welcome emails |
 | `class-csv-import.php` | BGG collection CSV import |
 | `class-copy-id.php` | Copy codes with check character |
+| `class-copy-codes.php` | Code table download and upload (`data/copy-codes.csv`) |
 | `class-copies.php` | Copy lookups, display names, games overview |
 | `class-loans.php` | Borrow, renew, return, corrections, problem reports from returns |
 | `class-reservations.php` | Queue and pickup reservations, holds |

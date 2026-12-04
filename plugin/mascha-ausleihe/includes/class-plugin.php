@@ -13,6 +13,7 @@ final class MAUS_Plugin {
         if (is_admin()) {
             MAUS_Admin::boot();
             MAUS_Stickers::boot();
+            MAUS_Copy_Codes::boot();
         }
     }
 

@@ -20,6 +20,7 @@ final class MAUS_Admin {
         add_submenu_page('maus', 'Reservations', 'Reservations', self::CAP, 'maus-reservations', [self::class, 'render_reservations']);
         add_submenu_page('maus', 'Reported issues', 'Issues', self::CAP, 'maus-issues', [self::class, 'render_issues']);
         add_submenu_page('maus', 'QR stickers', 'Stickers', self::CAP, 'maus-stickers', ['MAUS_Stickers', 'render_page']);
+        add_submenu_page('maus', 'Copy codes', 'Copy codes', self::CAP, 'maus-codes', ['MAUS_Copy_Codes', 'render_page']);
         add_submenu_page('maus', 'Members', 'Members', self::CAP, 'maus-members', [self::class, 'render_members']);
         add_submenu_page('maus', 'BGG CSV import', 'CSV import', self::CAP, 'maus-import', [self::class, 'render_import']);
         add_submenu_page('maus', 'Feedback', 'Feedback', self::CAP, 'maus-feedback', [self::class, 'render_feedback']);

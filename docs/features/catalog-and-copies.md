@@ -29,6 +29,19 @@ When a code is typed in, lower case and the look-alikes O/I/L are accepted and c
 
 Capacity: 31⁴ = 923,521 codes.
 
+## The code table (backup and transfer)
+
+The codes are printed on the stickers, so they must never be lost or change. The table `data/copy-codes.csv` in the repository records them, one row per copy: `bgg_collid` (BGG's collection id, the key), `bgg_id`, `code`, `copy` (copy number), `title`, `name` (BGG), `retired`, `sticker_printed`.
+
+WP admin → **Ausleihe → Copy codes**:
+
+- **Download copy codes (CSV)** produces exactly this table. Update the repository with it whenever new copies got stickers. The file is sorted by name and collection id, so a download from another server gives the same file and Git shows only real changes.
+- **Upload** gives the copies on the site exactly the codes in the table, matched by collection id (internal ids differ between servers). It also sets copy numbers, titles (only where the table has one) and "sticker printed". The preview lists new codes and rows without a matching copy. A code still held by a copy that is not in the table blocks the upload. Codes are swapped via placeholders in one transaction, so two copies never share a code.
+
+To set up a new or lost server: deploy, **CSV import** with the BGG export (creates the copies with random codes), then upload `data/copy-codes.csv`.
+
+The table was first created from the local test site on 2026-12-04, when all 537 stickers were printed.
+
 ## Copy numbers
 
 When the club owns several boxes of the same game, the import labels them `#1`, `#2`, … . The app shows the label after the name ("Wingspan: European Expansion #2"); the sticker spells it out as "2. Exemplar".
